@@ -17,10 +17,6 @@ const PAD_DIP: f32 = 14.0;
 const RADIUS_DIP: f32 = 10.0;
 const SHADOW_DIP: f32 = 14.0;
 
-pub const DOWN: Color = Color::rgb(0x2E, 0x9C, 0xF6);
-pub const UP: Color = Color::rgb(0xF4, 0x43, 0x36);
-pub const READ: Color = Color::rgb(0x9C, 0x6A, 0xF6);
-pub const WRITE: Color = Color::rgb(0xFF, 0x98, 0x00);
 
 /// timer id of the copy flash on the popup window
 pub const COPY_TIMER: usize = 7;
@@ -1400,14 +1396,16 @@ fn draw_net(ui: &mut Ui, m: &MetricsData) {
     let (show_rx, show_tx) = (ui.t.net_rx, ui.t.net_tx);
     let rx: Vec<f32> = if show_rx { m.net_history.iter().map(|v| v.0).collect() } else { Vec::new() };
     let tx: Vec<f32> = if show_tx { m.net_history.iter().map(|v| v.1).collect() } else { Vec::new() };
-    let max = ui.chart2(&rx, &tx, 70.0, DOWN, UP, 10.0 * 1024.0);
+    // download in the accent colour, upload in the neutral grey
+    let (down_c, up_c) = (ui.t.accent, ui.t.second());
+    let max = ui.chart2(&rx, &tx, 70.0, down_c, up_c, 10.0 * 1024.0);
     let (down, up) = (t("popup.download"), t("popup.upload"));
-    ui.legend(&[(&down, ui.on_off(DOWN, show_rx)), (&up, ui.on_off(UP, show_tx)), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
+    ui.legend(&[(&down, ui.on_off(down_c, show_rx)), (&up, ui.on_off(up_c, show_tx)), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
     let start = ui.y;
-    ui.row_lv(&down, &format_bytes_rate(m.net_rx), ui.on_off(ui.t.dim, show_rx), ui.on_off(DOWN, show_rx));
+    ui.row_lv(&down, &format_bytes_rate(m.net_rx), ui.on_off(ui.t.dim, show_rx), ui.on_off(down_c, show_rx));
     ui.clickable(start, Action::ToggleNetSeries(true));
     let start = ui.y;
-    ui.row_lv(&up, &format_bytes_rate(m.net_tx), ui.on_off(ui.t.dim, show_tx), ui.on_off(UP, show_tx));
+    ui.row_lv(&up, &format_bytes_rate(m.net_tx), ui.on_off(ui.t.dim, show_tx), ui.on_off(up_c, show_tx));
     ui.clickable(start, Action::ToggleNetSeries(false));
     if !m.net_ping_host.is_empty() {
         // ICMP probe to the configured host while the popup is open
@@ -1416,7 +1414,7 @@ fn draw_net(ui: &mut Ui, m: &MetricsData) {
         ui.row(&t("popup.latency"), &ms(m.net_latency));
         ui.row(&t("popup.jitter"), &ms(m.net_jitter));
     }
-    day_chart2(ui, m, |x| x.rx, |x| x.tx, (DOWN, UP), ("popup.peak_down", "popup.peak_up"), 10.0 * 1024.0);
+    day_chart2(ui, m, |x| x.rx, |x| x.tx, (down_c, up_c), ("popup.peak_down", "popup.peak_up"), 10.0 * 1024.0);
     // the internet connection as Windows sees it, and the outages of today and the last week
     {
         use crate::metrics::online::{day_start, State};
@@ -1505,12 +1503,14 @@ fn draw_disk(ui: &mut Ui, m: &MetricsData) {
     ui.title(&t("popup.disk"), &line);
     let r: Vec<f32> = m.disk_history.iter().map(|v| v.0).collect();
     let w: Vec<f32> = m.disk_history.iter().map(|v| v.1).collect();
-    let max = ui.chart2(&r, &w, 70.0, READ, WRITE, 1024.0 * 1024.0);
+    // read in the accent colour, write in the neutral grey
+    let (read_c, write_c) = (ui.t.accent, ui.t.second());
+    let max = ui.chart2(&r, &w, 70.0, read_c, write_c, 1024.0 * 1024.0);
     let (read, write) = (t("popup.read"), t("popup.write"));
-    ui.legend(&[(&read, READ), (&write, WRITE), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
-    ui.row_colored(&read, &format_bytes_rate(m.disk_read), READ);
-    ui.row_colored(&write, &format_bytes_rate(m.disk_write), WRITE);
-    day_chart2(ui, m, |x| x.read, |x| x.write, (READ, WRITE), ("popup.peak_read", "popup.peak_write"), 1024.0 * 1024.0);
+    ui.legend(&[(&read, read_c), (&write, write_c), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
+    ui.row_colored(&read, &format_bytes_rate(m.disk_read), read_c);
+    ui.row_colored(&write, &format_bytes_rate(m.disk_write), write_c);
+    day_chart2(ui, m, |x| x.read, |x| x.write, (read_c, write_c), ("popup.peak_read", "popup.peak_write"), 1024.0 * 1024.0);
     if !m.disks.is_empty() {
         ui.section(&t("popup.physical_disks"));
         for d in &m.disks {
