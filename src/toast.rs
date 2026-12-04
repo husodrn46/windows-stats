@@ -64,12 +64,21 @@ impl Toast {
     /// Show a card in the bottom-right corner of the primary monitor's work area. `action` is the
     /// label of the button that does what a click does; None: no buttons.
     pub fn show(&mut self, t: &Theme, light: bool, title: &str, body: &str, tone: Tone, action: Option<&str>) {
-        let w = t.s(W_DIP);
         let pad = t.s(14.0);
         let icon = t.s(26.0);
         let tf = FontSpec { px: t.s(13.5), weight: FW_SEMIBOLD };
         let bf = FontSpec { px: t.s(12.0), weight: FW_NORMAL };
         let x = pad + icon + t.s(10.0);
+        // buttons: the action and Close side by side; a long translation widens the card
+        let bpad = t.s(12.0);
+        let close = crate::i18n::t("toast.close");
+        let a_w = action.map(|l| self.canvas.measure_text(l, bf).0 + bpad * 2).unwrap_or(0);
+        let c_w = self.canvas.measure_text(&close, bf).0 + bpad * 2;
+        let gap = t.s(8.0);
+        let mut w = t.s(W_DIP);
+        if action.is_some() {
+            w = w.max(x + a_w + gap + c_w + pad);
+        }
         // word-wrap the body to the text column
         let max_w = w - x - pad;
         let mut lines: Vec<String> = Vec::new();
@@ -120,16 +129,12 @@ impl Toast {
         self.close = None;
         if let Some(label) = action {
             let by = y + t.s(12.0);
-            let bpad = t.s(12.0);
             let rr = t.s(4.0) as f32;
-            let (aw, ah) = self.canvas.measure_text(label, bf);
-            let a_w = aw + bpad * 2;
+            let ah = self.canvas.measure_text(label, bf).1;
             self.canvas.fill_round_rect(x, by, a_w, btn_h, rr, t.accent);
             self.canvas.draw_text(label, x + bpad, by + (btn_h - ah) / 2, bf, Color::rgb(0xFF, 0xFF, 0xFF));
-            let close = crate::i18n::t("toast.close");
-            let (cw, ch) = self.canvas.measure_text(&close, bf);
-            let c_x = x + a_w + t.s(8.0);
-            let c_w = cw + bpad * 2;
+            let ch = self.canvas.measure_text(&close, bf).1;
+            let c_x = x + a_w + gap;
             self.canvas.fill_round_rect(c_x, by, c_w, btn_h, rr, t.text.alpha(if light { 0.06 } else { 0.08 }));
             self.canvas.stroke_round_rect_r(c_x, by, c_w, btn_h, rr, t.dim.alpha(0.30));
             self.canvas.draw_text(&close, c_x + bpad, by + (btn_h - ch) / 2, bf, t.text);
