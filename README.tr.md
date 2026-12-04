@@ -28,6 +28,10 @@ geliştirilmiştir.
   programın belleği saatler boyunca sürekli büyürse (sonunda bilgisayarı kilitleyen yavaş sızıntı) ve
   yerel bir sürücü dolmak üzereyse (Google Drive gibi bulut sürücüleri sayılmaz) uyarır. Yeni kurallar
   getiren bir güncellemeden sonra bunu bir kez bir kartla söyler; tıklayınca Ayarlar > Bildirimler açılır.
+- **Beklenmedik yeniden başlatmalar**: Windows düzgün kapanmadan yeniden başladığında (mavi ekran,
+  elektrik kesintisi, donma) bir kart ne zaman olduğunu, mavi ekranın durdurma kodunu ve son 30 günde
+  kaç kez olduğunu söyler. Kayıt İşlemci panelinde durur; tıklayınca Windows Güvenilirlik İzleyicisi
+  açılır. Windows'un kendi olay günlüğünden okunur; varsayılan olarak açık, Ayarlar > Bildirimler'den kapatılır.
 - **Yerel yapay zekâ oturumları** (isteğe bağlı, ilk seferde sorulur): Ollama, llama.cpp, KoboldCpp
   ya da LocalAI ile bir model çalışırken Windows Stats en yüksek işlemci, ekran kartı, video belleği,
   bellek ve sıcaklık değerlerini not eder, bitince özet gösterir ve oturumları Ayarlar > Yapay zekâ'da

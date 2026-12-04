@@ -24,6 +24,10 @@ Inspired by [Stats](https://github.com/exelban/stats) for macOS and built on
   when one program's memory keeps growing for hours (a slow leak that ends in a crawling PC), and
   when a local drive is almost full (cloud drives such as Google Drive are left out). After an
   update that brings new rules, a card says so once; a click opens Settings > Notifications.
+- **Unexpected restarts**: after Windows restarted without shutting down cleanly (a blue screen,
+  a power loss, a freeze), a card says when it happened, the stop code of a blue screen and how
+  often it happened in the last 30 days. The CPU panel keeps the record; a click opens Windows
+  Reliability Monitor. Read from Windows' own event log, on by default, off in Settings > Notifications.
 - **Local AI sessions** (optional, asked the first time): while a model runs in Ollama, llama.cpp,
   KoboldCpp or LocalAI, Windows Stats notes the highest CPU, GPU, video memory, memory and
   temperatures, shows a summary when it ends and keeps the sessions in Settings > AI.

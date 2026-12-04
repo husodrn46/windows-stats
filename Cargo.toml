@@ -43,6 +43,7 @@ features = [
     "Win32_Globalization",
     "Win32_NetworkManagement_WiFi",
     "Win32_Media_Audio",
+    "Win32_System_EventLog",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_System_LibraryLoader",
     "Win32_System_SystemInformation",
