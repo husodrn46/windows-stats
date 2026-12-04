@@ -103,6 +103,9 @@ pub struct MetricsData {
     pub mem_growth: Option<growth::Grower>,
     /// the local fixed drive with the least free space; read once a minute (disk-space alert)
     pub low_drive: Option<drives::Drive>,
+    /// unexpected restarts in the last 30 days, newest first, from the System event log; read at
+    /// start and every half hour (None: the log could not be read)
+    pub stability: Option<Vec<crate::stability::Shutdown>>,
     /// CPU package temperature where a sensor source has one (None = not available)
     pub cpu_temp: Option<f32>,
     /// current clock per displayed core, MHz; empty when unknown

@@ -23,6 +23,7 @@ mod alerts;
 mod backdrop;
 mod popup;
 mod sensorhost;
+mod stability;
 mod settings;
 mod procicon;
 mod taskbar;
@@ -169,6 +170,8 @@ struct App {
     watching_processes: bool,
     /// the Windows privacy page a click on a microphone / camera card opens
     toast_uri: Option<&'static str>,
+    /// the stability record was looked at once this run (a card for a new unexpected restart)
+    stability_checked: bool,
     settings: settings::Settings,
     /// optional updates: what Settings > About shows and what is running
     update: update::State,
@@ -375,6 +378,7 @@ fn main() {
             toast_panel: None,
             watching_processes: false,
             toast_uri: None,
+            stability_checked: false,
             settings,
             update: update::State::Idle,
             update_retry_at: std::time::Instant::now(),
@@ -688,6 +692,7 @@ impl App {
             }
             self.last_data = std::time::Instant::now();
             self.check_alerts();
+            self.check_stability();
             self.debug_samples += 1;
             // the settings show the helper's state: redraw them when it changes; the AI page
             // shows a running session's figures: redraw it with every sample
@@ -905,10 +910,52 @@ impl App {
     /// The card in the corner, once after an update: what this version adds. A click opens
     /// Settings > Notifications, where the new rules are switched on.
     fn show_news(&mut self) {
+        // a card already on screen (an unexpected restart) goes first; the news a little later
+        if self.toast.visible {
+            unsafe {
+                SetTimer(self.hidden, TIMER_NEWS, 15_000, None);
+            }
+            return;
+        }
         let theme = self.theme();
         let light = self.is_light();
         self.toast.show(&theme, light, &i18n::tf("news.title", &[("version", about::VERSION)]), &t("news.body"));
         self.toast_page = Some(settings::PAGE_ALERTS);
+    }
+
+    /// Once per run, with the first record of unexpected restarts: a card for a new one (when
+    /// they are on), then remember the newest so it is told once.
+    fn check_stability(&mut self) {
+        if self.stability_checked {
+            return;
+        }
+        let Some(list) = self.metrics.stability.clone() else { return };
+        self.stability_checked = true;
+        let now = update::now_secs();
+        if self.cfg.stability_cards {
+            if let Some(s) = stability::to_report(&list, self.cfg.stability_seen, now) {
+                // "4.12 10:59: a blue screen, stop code 0x139 (KERNEL_SECURITY_CHECK_FAILURE)."
+                let what = if s.stop != 0 { i18n::tf("stability.blue_screen", &[("code", &stability::stop_text(s.stop))]) } else { t("stability.no_stop") };
+                let mut body = i18n::tf("stability.body", &[("when", &aiwatch::when(s.at)), ("what", &what)]);
+                body.push('\n');
+                body.push_str(&i18n::tf("stability.count", &[("n", &list.len().to_string())]));
+                body.push('\n');
+                body.push_str(&t("stability.click"));
+                log!("stability: {}", body.replace('\n', " "));
+                let theme = self.theme();
+                let light = self.is_light();
+                self.toast.show(&theme, light, &t("stability.title"), &body);
+                self.toast_page = None;
+                self.toast_panel = None;
+                self.toast_uri = Some(stability::RELIABILITY);
+            }
+        }
+        if let Some(newest) = list.first() {
+            if newest.at > self.cfg.stability_seen {
+                self.cfg.stability_seen = newest.at;
+                self.cfg.save();
+            }
+        }
     }
 
     /// The card in the corner: a new version; clicking it opens Settings > About.
@@ -1819,7 +1866,11 @@ unsafe extern "system" fn toast_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
                 } else if let Some(kind) = app.toast_panel.take() {
                     app.open_panel(kind);
                 } else if let Some(uri) = app.toast_uri.take() {
-                    shell_open(uri);
+                    if uri == stability::RELIABILITY {
+                        open_reliability();
+                    } else {
+                        shell_open(uri);
+                    }
                 }
             });
             LRESULT(0)
@@ -1969,6 +2020,14 @@ unsafe extern "system" fn popup_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
 }
 
 /// Open a file, folder or URL with its default program.
+/// Windows Reliability Monitor: the crash and restart history Windows keeps (perfmon /rel).
+fn open_reliability() {
+    let (verb, file, args) = (wide("open"), wide("perfmon.exe"), wide("/rel"));
+    unsafe {
+        ShellExecuteW(None, pcwstr(&verb), pcwstr(&file), pcwstr(&args), PCWSTR::null(), SW_SHOWNORMAL);
+    }
+}
+
 fn shell_open(target: &str) {
     let verb = wide("open");
     let t = wide(target);
@@ -2466,6 +2525,10 @@ impl App {
     /// A click on a toggling row in the popup: flip the item in the config, save, re-render.
     fn popup_action(&mut self, action: popup::Action) {
         match &action {
+            popup::Action::Reliability => {
+                open_reliability();
+                return;
+            }
             popup::Action::Copy(text) => {
                 if util::set_clipboard(text) {
                     self.popup.flash_copied(text);

@@ -695,6 +695,9 @@ fn page_widgets(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
 fn page_alerts(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
     ui.heading(&t("settings.page_alerts"));
     ui.note(&t("settings.alerts_desc"));
+    let on = cfg.stability_cards;
+    let r = ui.row(&t("stability.setting"), &t("stability.setting_desc"));
+    ui.toggle(r, on, cfg_fx(move |c| c.stability_cards = !on));
     for (i, rule) in cfg.alerts.iter().enumerate() {
         let measured = rule.metric.value(m).is_some();
         let cond = if rule.metric.is_capture() {

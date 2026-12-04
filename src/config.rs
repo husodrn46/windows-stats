@@ -84,6 +84,10 @@ pub struct Config {
     pub update_notified: String,
     /// The version that last ran here, so the "what's new" card shows once after an update.
     pub seen_version: String,
+    /// A card once after Windows restarted without shutting down cleanly (blue screen, power loss).
+    pub stability_cards: bool,
+    /// The newest unexpected restart already told about (seconds since 1970; 0: none yet).
+    pub stability_seen: u64,
     /// Motion: values glide between samples, panels slide in. Also off while Windows'
     /// animation effects are off.
     pub animations: bool,
@@ -139,6 +143,8 @@ impl Default for Config {
             update_last_check: 0,
             update_notified: String::new(),
             seen_version: String::new(),
+            stability_cards: true,
+            stability_seen: 0,
             animations: true,
             ai_watch: None,
             ai_processes: Vec::new(),

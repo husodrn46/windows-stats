@@ -53,6 +53,8 @@ pub enum Action {
     ToggleNetSeries(bool),
     /// put the text on the clipboard (IP, MAC)
     Copy(String),
+    /// open Windows Reliability Monitor (the stability rows)
+    Reliability,
 }
 
 /// A clickable row rectangle, in content coords.
@@ -1218,6 +1220,20 @@ fn draw_cpu(ui: &mut Ui, m: &MetricsData) {
     ui.cores(&m.cpu_cores, &m.cpu_classes, &breaks, &m.cpu_smt, &m.cpu_ids);
     ui.section(&t("popup.top_processes"));
     ui.processes(&m.top_cpu, ProcMode::Cpu, m.top_n, true);
+    // unexpected restarts in the last 30 days, when there were any; a click opens Reliability Monitor
+    if let Some(list) = m.stability.as_ref().filter(|l| !l.is_empty()) {
+        ui.section(&t("stability.section"));
+        let start = ui.y;
+        let blue = list.iter().filter(|s| s.stop != 0).count();
+        let count = if blue > 0 { tf("stability.restarts_value", &[("n", &list.len().to_string()), ("b", &blue.to_string())]) } else { list.len().to_string() };
+        ui.row(&t("stability.restarts"), &count);
+        let last = list[0];
+        let what = if last.stop != 0 { format!("0x{:X}", last.stop) } else { t("stability.no_stop_short") };
+        ui.row(&t("stability.last"), &format!("{} \u{00B7} {what}", crate::aiwatch::when(last.at)));
+        let dim = ui.t.dim;
+        ui.info_row(&[(t("stability.open"), None)], "", dim);
+        ui.clickable(start, Action::Reliability);
+    }
 }
 
 /// Filler text firmware puts into empty SMBIOS strings.

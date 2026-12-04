@@ -165,6 +165,8 @@ fn run(rx: Receiver<Cmd>, latest: Arc<Mutex<Option<MetricsData>>>, posted: Arc<A
     let started = Instant::now();
     // free space of the local drives: once a minute (a handful of cheap calls)
     let mut drive_at = Instant::now();
+    // unexpected restarts from the System event log: at start and every half hour
+    let mut stability_at = Instant::now();
     // memory growth: a process sample every 10 minutes while the rule is on
     let mut growth = crate::metrics::growth::Growth::default();
     let mut growth_at = Instant::now();
@@ -277,6 +279,10 @@ fn run(rx: Receiver<Cmd>, latest: Arc<Mutex<Option<MetricsData>>>, posted: Arc<A
                         mic.clear();
                         metrics.data.mic_use.clear();
                         metrics.data.camera_use.clear();
+                    }
+                    if Instant::now() >= stability_at {
+                        stability_at = Instant::now() + Duration::from_secs(1800);
+                        metrics.data.stability = crate::stability::recent();
                     }
                     if Instant::now() >= drive_at {
                         drive_at = Instant::now() + Duration::from_secs(60);
