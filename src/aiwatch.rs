@@ -507,16 +507,7 @@ pub fn title(s: &Session) -> String {
 /// Local date and time of a session's start, "3 Nov 14:02" style ("3.11 14:02").
 pub fn when(start: u64) -> String {
     // the offset of local time now; fine for the recent sessions shown
-    let (lt, st) = unsafe { (windows::Win32::System::SystemInformation::GetLocalTime(), windows::Win32::System::SystemInformation::GetSystemTime()) };
-    let mins = |t: &windows::Win32::Foundation::SYSTEMTIME| (t.wDay as i64) * 1440 + (t.wHour as i64) * 60 + t.wMinute as i64;
-    let mut offset = mins(&lt) - mins(&st);
-    // across a month boundary the day difference is ±(days in month - 1): keep it within a day
-    if offset > 1440 {
-        offset -= 1440 * ((offset + 720) / 1440);
-    } else if offset < -1440 {
-        offset += 1440 * ((-offset + 720) / 1440);
-    }
-    let local = start as i64 + offset * 60;
+    let local = start as i64 + crate::util::local_offset_secs();
     let days = local.div_euclid(86_400);
     let (_, m, d) = civil(days);
     let secs = local.rem_euclid(86_400);

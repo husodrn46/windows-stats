@@ -704,6 +704,8 @@ fn page_alerts(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
             tf("settings.alert_capture", &[("limit", &rule.metric.format(rule.threshold))])
         } else if rule.metric == Metric::MemGrowth {
             tf("settings.alert_growth", &[("limit", &rule.metric.format(rule.threshold))])
+        } else if rule.metric == Metric::Offline {
+            tf("settings.alert_offline", &[("limit", &rule.metric.format(rule.threshold))])
         } else if rule.above { tf("settings.alert_above", &[("limit", &rule.metric.format(rule.threshold)), ("seconds", &rule.seconds.to_string())]) } else { tf("settings.alert_below", &[("limit", &rule.metric.format(rule.threshold))]) };
         let desc = if measured { cond } else { format!("{cond} \u{00B7} {}", t("settings.not_measured")) };
         let second = ui.t.s(46.0);
@@ -717,13 +719,15 @@ fn page_alerts(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
         let lw = ui.c.measure_text(&t("settings.limit"), lf);
         let lx = ui.x + ui.w - ui.t.s(16.0) - ui.t.s(136.0) - ui.t.s(10.0) - lw.0;
         ui.c.draw_text(&t("settings.limit"), lx, r.0 + (r.1 - lw.1) / 2, lf, ui.t.dim);
-        let step = if rule.metric == Metric::MemGrowth { 0.5 } else { 5.0 };
+        let step = if rule.metric == Metric::MemGrowth { 0.5 } else if rule.metric == Metric::Offline { 1.0 } else { 5.0 };
         // disk space: 1 GB steps up to 10 GB, 5 GB above
         let disk = rule.metric == Metric::DiskFree;
         let (lo, hi) = if rule.metric == Metric::MemGrowth {
             (0.5, 8.0)
         } else if disk {
             (1.0, 200.0)
+        } else if rule.metric == Metric::Offline {
+            (1.0, 60.0)
         } else if rule.metric.is_capture() {
             (5.0, 240.0)
         } else if rule.metric.is_temperature() {
