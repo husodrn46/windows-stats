@@ -343,11 +343,30 @@ pub fn build(names: &[String]) -> Vec<Box<dyn Widget>> {
 // ---------------------------------------------------------------- label column
 
 /// Width of the caption column at the left of a widget, the same for every widget so the strip
-/// lines up: room for a short word ("CPU", "DİSK") in the caption font.
+/// lines up: room for a short word ("CPU", "DİSK") in the caption font, or for the widest
+/// caption of the UI language when one is wider ("DISCO", "디스크").
 const CAPTION_DIP: f32 = 19.0;
 
 pub fn label_width(t: &Theme) -> i32 {
-    if t.labels { t.s(CAPTION_DIP * t.font_scale) + t.s(3.0) } else { 0 }
+    if t.labels { t.s(CAPTION_DIP * t.font_scale).max(widest_caption(t)) + t.s(3.0) } else { 0 }
+}
+
+thread_local! {
+    /// (language, caption font size) -> the widest caption, measured once
+    static WIDEST_CAPTION: std::cell::RefCell<Option<(String, i32, i32)>> = const { std::cell::RefCell::new(None) };
+}
+
+fn widest_caption(t: &Theme) -> i32 {
+    let f = t.font(7.5, FW_NORMAL);
+    let lang = crate::i18n::current();
+    let cached = WIDEST_CAPTION.with(|c| c.borrow().as_ref().filter(|(l, px, _)| *l == lang && *px == f.px).map(|e| e.2));
+    if let Some(w) = cached {
+        return w;
+    }
+    let mut c = Canvas::new();
+    let w = MODULES.iter().map(|k| c.measure_text(&t.label(*k), f).0).max().unwrap_or(0);
+    WIDEST_CAPTION.with(|c| *c.borrow_mut() = Some((lang, f.px, w)));
+    w
 }
 
 /// The caption, horizontal, small and dim, vertically centred in the caption column (the same
@@ -548,7 +567,8 @@ impl Widget for Mini {
         let v = value(self.0, m);
         let lw = c.measure_text(&label, t.font(7.5, FW_NORMAL)).0;
         let vw = c.measure_text(&pct_text(v), t.font(11.0, FW_SEMIBOLD)).0;
-        let reserve = c.measure_text("100%", t.font(11.0, FW_SEMIBOLD)).0;
+        // "100%", "%100", "100 %": as the language writes it
+        let reserve = c.measure_text(&crate::util::format_pct(1.0), t.font(11.0, FW_SEMIBOLD)).0;
         lw.max(vw).max(reserve)
     }
 
@@ -731,7 +751,7 @@ impl Widget for BatteryWidget {
             return 0;
         }
         let f = t.font(9.5, FW_NORMAL);
-        c.measure_text("100%", f).0 + t.s(3.0) + t.s(22.0)
+        c.measure_text(&crate::util::format_pct(1.0), f).0 + t.s(3.0) + t.s(22.0)
     }
 
     fn draw(&self, c: &mut Canvas, x: i32, y: i32, t: &Theme, m: &MetricsData) {
