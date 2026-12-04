@@ -259,7 +259,7 @@ mod tests {
     use super::*;
 
     fn proc_info(name: &str, cpu: f32, mem: u64) -> crate::metrics::processes::ProcInfo {
-        crate::metrics::processes::ProcInfo { pid: 1, name: name.into(), cpu, mem, io: 0.0 }
+        crate::metrics::processes::ProcInfo { pid: 1, name: name.into(), cpu, mem, io: 0.0, gpu: 0.0, vram: 0 }
     }
 
     #[test]

@@ -1050,7 +1050,11 @@ impl Ui<'_> {
         }
         if list.is_empty() && self.locks.is_empty() {
             let f = self.font(10.5, FW_NORMAL);
-            let text = if mode == ProcMode::Io { t("popup.nothing_io") } else { t("popup.collecting") };
+            let text = match mode {
+                ProcMode::Io => t("popup.nothing_io"),
+                ProcMode::Gpu => t("popup.nothing_gpu"),
+                _ => t("popup.collecting"),
+            };
             self.c.draw_text(&text, 0, self.y, f, self.t.dim);
             self.y += row_h * n as i32 - (gap - self.t.s(3.0));
             return;
@@ -1106,6 +1110,9 @@ impl Ui<'_> {
                 ProcMode::Cpu => format!("{:.1}%", p.cpu * 100.0),
                 ProcMode::Mem => format_bytes(p.mem),
                 ProcMode::Io => format_bytes_rate(p.io),
+                // "12.3% · 340 MB"
+                ProcMode::Gpu if p.vram > 0 => format!("{:.1}% \u{00B7} {}", p.gpu * 100.0, format_bytes(p.vram)),
+                ProcMode::Gpu => format!("{:.1}%", p.gpu * 100.0),
             };
             // a 32-bit process on 64-bit Windows is marked; local only (agents do not report it)
             let tag = if local && self.icons.is_32bit(p.pid) { Some(t("popup.bits32")) } else { None };
@@ -1127,6 +1134,7 @@ enum ProcMode {
     Cpu,
     Mem,
     Io,
+    Gpu,
 }
 
 fn lighten(c: Color) -> Color {
@@ -1332,6 +1340,11 @@ fn draw_gpu(ui: &mut Ui, m: &MetricsData) {
         if !a.driver.is_empty() {
             ui.row(&t("popup.driver"), &a.driver);
         }
+    }
+    if m.gpu.is_some() {
+        // the programs using it: load of their busiest engine type, and video memory
+        ui.section(&t("popup.top_processes"));
+        ui.processes(&m.top_gpu, ProcMode::Gpu, m.top_n, true);
     }
     if m.gpu_adapters.len() > 1 {
         ui.section(&t("popup.all_adapters"));

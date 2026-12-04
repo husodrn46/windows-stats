@@ -15,7 +15,7 @@ geliştirilmiştir.
   geçmiş grafiği), GPU, RAM, disk, ağ, pil ve sıcaklık widget'ları; CPU, RAM ve GPU için halka
   göstergeler. Windows görev çubuğuna gömmeye izin vermezse aynı yerde **yüzen** şerit olarak
   çalışır.
-- Widget'a tıklayınca **ayrıntılı panel**: geçmiş grafikleri, en çok kaynak kullanan işlemler,
+- Widget'a tıklayınca **ayrıntılı panel**: geçmiş grafikleri, en çok kaynak kullanan işlemler (ekran kartını kullanan programlar ve video bellekleri dahil),
   çekirdekler ve frekanslar, bellek modülleri, fiziksel diskler (SSD/HDD, sıcaklık), sürücüler, ağ
   bağdaştırıcıları (Wi-Fi ağı, IP, MAC, hız), pil, sensörler.
 - **Ayarlar penceresi** (sağ tık > Ayarlar…): widget seçimi ve sıralaması, renkler, tema
