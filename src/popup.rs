@@ -722,6 +722,41 @@ impl Ui<'_> {
         self.space(10.0);
     }
 
+    /// Title with the module's current value large on the right ("İşlemci ... %24") and the
+    /// subtitle line below.
+    fn title_v(&mut self, title: &str, subtitle: &str, value: &str, color: Color) {
+        let f = self.font(15.0, FW_SEMIBOLD);
+        let vf = self.font(22.0, FW_SEMIBOLD);
+        let (_, th) = self.c.measure_text(title, f);
+        let (vw, vh) = self.c.measure_text(value, vf);
+        // the big value sits on the title line, its baseline a little below the title's
+        let row = th.max(vh - self.t.s(6.0));
+        self.c.draw_text(title, 0, self.y + row - th, f, self.t.text);
+        self.c.draw_text(value, self.w - vw, self.y + row - vh + self.t.s(3.0), vf, color);
+        self.y += row;
+        if !subtitle.is_empty() {
+            let f = self.font(9.5, FW_NORMAL);
+            let (_, h) = self.clipped(subtitle, 0, self.y, self.w - vw - self.t.s(8.0), f, self.t.dim);
+            self.y += h;
+        }
+        self.space(10.0);
+    }
+
+    /// Two label / value pairs side by side ("System 8%   User 16%").
+    fn row2(&mut self, a: (&str, &str), b: (&str, &str)) {
+        let f = self.font(11.0, FW_NORMAL);
+        let half = (self.w - self.t.s(16.0)) / 2;
+        let mut h = 0;
+        for (i, (label, value)) in [a, b].into_iter().enumerate() {
+            let x = if i == 0 { 0 } else { half + self.t.s(16.0) };
+            let (vw, vh) = self.c.measure_text(value, f);
+            self.clipped(label, x, self.y, half - vw - self.t.s(6.0), f, self.t.dim);
+            self.c.draw_text(value, x + half - vw, self.y, f, self.t.text);
+            h = h.max(vh);
+        }
+        self.y += h + self.t.s(3.0);
+    }
+
     fn section(&mut self, name: &str) {
         self.space(8.0);
         let f = self.font(9.5, FW_SEMIBOLD);
@@ -1099,6 +1134,13 @@ impl Ui<'_> {
                 } else if let Some(img) = self.icons.get(p.pid, icon) {
                     let (w, h, px) = (img.w, img.h, img.px.clone());
                     self.c.draw_image(&px, w, h, inset, iy, icon, icon);
+                } else {
+                    // no icon (system processes): a faint square with the first letter keeps the column
+                    self.c.fill_round_rect(inset, iy, icon, icon, self.t.s(3.0) as f32, self.t.dim.alpha(0.18));
+                    let letter: String = p.name.chars().next().map(|ch| ch.to_uppercase().collect()).unwrap_or_default();
+                    let lf = self.font(8.5, FW_SEMIBOLD);
+                    let (lw, lh) = self.c.measure_text(&letter, lf);
+                    self.c.draw_text(&letter, inset + (icon - lw) / 2, iy + (icon - lh) / 2, lf, self.t.dim);
                 }
                 self.indent = box_w + self.t.s(4.0);
             }
@@ -1215,23 +1257,14 @@ fn with_clock(value: String, mhz: Option<u32>) -> String {
 }
 
 fn draw_cpu(ui: &mut Ui, m: &MetricsData) {
-    let mut line = m.cpu_name.clone();
-    if let Some(c) = m.cpu_temp {
-        if !line.is_empty() {
-            line.push_str(" · ");
-        }
-        line.push_str(&format!("{c:.0} \u{00B0}C"));
-    }
-    ui.title(&t("popup.cpu"), &line);
+    // the load large in the title; temperature only where the machine reports one
+    let load_c = ui.t.usage(m.cpu_total, ui.t.text);
+    ui.title_v(&t("popup.cpu"), &m.cpu_name, &pct(m.cpu_total), load_c);
     let hist: Vec<f32> = m.cpu_history.iter().cloned().collect();
     ui.chart(&hist, 70.0, ui.t.accent);
-    ui.row_colored(&t("popup.load"), &pct(m.cpu_total), ui.t.usage(m.cpu_total, ui.t.text));
-    ui.row(&t("popup.system"), &pct(m.cpu_system));
-    ui.row(&t("popup.user"), &pct(m.cpu_user));
-    ui.row(&t("popup.idle"), &pct((1.0 - m.cpu_total).max(0.0)));
-    match m.cpu_temp {
-        Some(tc) => ui.row_colored(&t("popup.temperature"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc)),
-        None => ui.row_lv(&t("popup.temperature"), &t("popup.not_available"), ui.t.dim, ui.t.dim),
+    ui.row2((&t("popup.system"), &pct(m.cpu_system)), (&t("popup.user"), &pct(m.cpu_user)));
+    if let Some(tc) = m.cpu_temp {
+        ui.row_colored(&t("popup.temperature"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc));
     }
     if m.cpu_sockets > 1 {
         ui.row(&t("popup.sockets"), &m.cpu_sockets.to_string());
@@ -1287,12 +1320,11 @@ fn draw_mem(ui: &mut Ui, m: &MetricsData) {
     if let Some(n) = m.mem_channels {
         line.push_str(&format!(" · {}", tf("popup.channels", &[("n", &n.to_string())])));
     }
-    ui.title(&t("popup.memory"), &line);
+    let use_c = ui.t.usage(m.mem.pct, ui.t.text);
+    ui.title_v(&t("popup.memory"), &line, &pct(m.mem.pct), use_c);
     let hist: Vec<f32> = m.mem_history.iter().cloned().collect();
     ui.chart(&hist, 70.0, ui.t.accent);
-    ui.row_colored(&t("popup.usage"), &pct(m.mem.pct), ui.t.usage(m.mem.pct, ui.t.text));
-    ui.row(&t("popup.used"), &format_bytes(m.mem.used));
-    ui.row(&t("popup.free"), &format_bytes(m.mem.total.saturating_sub(m.mem.used)));
+    ui.row2((&t("popup.used"), &format_bytes(m.mem.used)), (&t("popup.free"), &format_bytes(m.mem.total.saturating_sub(m.mem.used))));
     ui.row(&t("popup.committed"), &format!("{} / {}", format_bytes(m.mem.commit_used), format_bytes(m.mem.commit_total)));
     day_chart(ui, m, |x| Some(x.mem), pct);
     if m.mem_processes > 0 {
@@ -1337,17 +1369,18 @@ fn draw_mem(ui: &mut Ui, m: &MetricsData) {
 }
 
 fn draw_gpu(ui: &mut Ui, m: &MetricsData) {
-    ui.title(&t("popup.gpu"), &m.gpu_name);
+    match m.gpu {
+        Some(v) => {
+            let c = ui.t.usage(v, ui.t.text);
+            ui.title_v(&t("popup.gpu"), &m.gpu_name, &pct(v), c);
+        }
+        None => ui.title_v(&t("popup.gpu"), &m.gpu_name, &t("popup.na"), ui.t.dim),
+    }
     let hist: Vec<f32> = m.gpu_history.iter().cloned().collect();
     ui.chart(&hist, 70.0, ui.t.accent);
-    match m.gpu {
-        Some(v) => ui.row_colored(&t("popup.load"), &pct(v), ui.t.usage(v, ui.t.text)),
-        None => ui.row(&t("popup.load"), &t("popup.na")),
-    }
-    // what the display driver reports; nothing invented when it does not
-    match m.gpu_temp {
-        Some(tc) => ui.row_colored(&t("popup.temperature"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc)),
-        None => ui.row_lv(&t("popup.temperature"), &t("popup.not_available"), ui.t.dim, ui.t.dim),
+    // what the display driver reports; nothing invented when it does not, and no row then
+    if let Some(tc) = m.gpu_temp {
+        ui.row_colored(&t("popup.temperature"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc));
     }
     if let Some(rpm) = m.gpu_fan_rpm {
         ui.row(&t("popup.fan"), &format!("{rpm} RPM"));
