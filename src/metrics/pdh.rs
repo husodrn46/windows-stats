@@ -121,7 +121,7 @@ impl Pdh {
     }
 
     /// Formatted values of an instance array counter as (instance name, value).
-    fn array(counter: isize) -> Vec<(String, f64)> {
+    pub(crate) fn array(counter: isize) -> Vec<(String, f64)> {
         unsafe {
             let mut size = 0u32;
             let mut count = 0u32;

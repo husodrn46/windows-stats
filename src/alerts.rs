@@ -115,7 +115,7 @@ impl Metric {
         } else if self.is_temperature() {
             format!("{v:.0} \u{00B0}C")
         } else {
-            format!("{v:.0}%")
+            crate::i18n::percent(&format!("{v:.0}"))
         }
     }
 }
@@ -241,7 +241,7 @@ impl Alerts {
 /// None when the per-process list was not sampled or nothing stands out.
 pub fn culprit(metric: Metric, m: &MetricsData) -> Option<(String, String)> {
     match metric {
-        Metric::CpuLoad => m.top_cpu.first().filter(|p| p.cpu >= 0.05).map(|p| (p.name.clone(), format!("{:.0}%", p.cpu * 100.0))),
+        Metric::CpuLoad => m.top_cpu.first().filter(|p| p.cpu >= 0.05).map(|p| (p.name.clone(), crate::util::format_pct(p.cpu))),
         Metric::MemUsage => m.top_mem.first().filter(|p| p.mem >= 64 * 1024 * 1024).map(|p| (p.name.clone(), crate::util::format_bytes(p.mem))),
         Metric::MicInUse | Metric::CameraInUse => {
             let list = if metric == Metric::MicInUse { &m.mic_use } else { &m.camera_use };

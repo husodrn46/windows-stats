@@ -158,6 +158,7 @@ physical_disks = "Fiziksel diskler"
 physical_disks_n = "{n} fiziksel disk"
 read_write = "okuma / yazma"
 nothing_io = "hiçbir şey okumuyor veya yazmıyor"
+used_shared = "Kullanılan (paylaşılan)"
 nothing_gpu = "ekran kartını kullanan program yok"
 last_24h = "Son 24 saat"
 peak = "En yüksek"
@@ -184,6 +185,7 @@ license = "MIT Lisansı"
 
 [units]
 per_second = "/sn"
+percent = "%{n}"
 hours_minutes = "{h} sa {m} dk"
 minutes = "{m} dk"
 

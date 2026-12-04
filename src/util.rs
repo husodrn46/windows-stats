@@ -201,6 +201,16 @@ macro_rules! log {
 }
 
 /// `v` with `decimals` digits after the decimal separator of the UI language.
+/// "74%" / "%74" for a 0..1 value, whole percent.
+pub fn format_pct(v: f32) -> String {
+    crate::i18n::percent(&((v * 100.0).round() as i32).to_string())
+}
+
+/// "7.4%" / "%7,4" for a 0..1 value, one decimal.
+pub fn format_pct1(v: f32) -> String {
+    crate::i18n::percent(&format_decimal(v as f64 * 100.0, 1))
+}
+
 pub fn format_decimal(v: f64, decimals: usize) -> String {
     let s = format!("{v:.decimals$}");
     if crate::i18n::decimal_comma() { s.replace('.', ",") } else { s }

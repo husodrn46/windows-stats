@@ -159,6 +159,7 @@ physical_disks = "Physical disks"
 physical_disks_n = "{n} physical disks"
 read_write = "read / write"
 nothing_io = "nothing is reading or writing"
+used_shared = "Used (shared)"
 nothing_gpu = "no program is using the GPU"
 last_24h = "Last 24 hours"
 peak = "Highest"
@@ -185,6 +186,7 @@ license = "MIT License"
 
 [units]
 per_second = "/s"
+percent = "{n}%"
 hours_minutes = "{h} h {m} min"
 minutes = "{m} min"
 
