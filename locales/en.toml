@@ -384,3 +384,12 @@ ongoing = "ongoing"
 why_no_internet = "connected to the network, but the internet cannot be reached"
 why_no_network = "no network connection"
 click = "Click for the network panel."
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "NET"
+bat = "BAT"
+tmp = "TEMP"

@@ -383,3 +383,12 @@ ongoing = "sürüyor"
 why_no_internet = "ağa bağlı ama internete çıkılamıyor"
 why_no_network = "ağ bağlantısı yok"
 click = "Ağ paneli için tıklayın."
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DİSK"
+net = "AĞ"
+bat = "PİL"
+tmp = "ISI"
