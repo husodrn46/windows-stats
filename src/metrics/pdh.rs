@@ -24,6 +24,9 @@ pub struct Pdh {
     pub disk_write_bps: f64,
     /// None when GPU counters are unavailable (VMs, old drivers).
     pub gpu_pct: Option<f32>,
+    /// "GPU Process Memory(*)" (dedicated, shared) in a query of its own, opened the first time
+    /// the GPU panel asks and collected only then
+    gpu_mem: Option<(isize, isize, isize)>,
 }
 
 impl Pdh {
@@ -51,12 +54,70 @@ impl Pdh {
                 crate::log!("GPU Engine counters unavailable; gpu widget will show --");
             }
             let _ = PdhCollectQueryData(query);
-            Some(Self { query, disk_read, disk_write, gpu, disk_read_all, disk_write_all, cpu_perf, cpu_base, cpu_util_total, cpu_util_all, disk_read_bps: 0.0, disk_write_bps: 0.0, gpu_pct: None })
+            Some(Self { query, disk_read, disk_write, gpu, disk_read_all, disk_write_all, cpu_perf, cpu_base, cpu_util_total, cpu_util_all, disk_read_bps: 0.0, disk_write_bps: 0.0, gpu_pct: None, gpu_mem: None })
         }
     }
 
     pub fn gpu_available(&self) -> bool {
         self.gpu.is_some()
+    }
+
+    /// GPU load per process id (0..1): per process, the busiest engine type, the same way the
+    /// total is counted (instances look like "pid_1234_luid_0x0_0x1_phys_0_eng_0_engtype_3D").
+    pub fn gpu_per_process(&self) -> Vec<(u32, f32)> {
+        let Some(g) = self.gpu else { return Vec::new() };
+        let mut per: HashMap<(u32, String), f64> = HashMap::new();
+        for (name, v) in Self::array(g) {
+            if let Some(pid) = instance_pid(&name) {
+                let engtype = name.rsplit("engtype_").next().unwrap_or("").to_string();
+                *per.entry((pid, engtype)).or_default() += v;
+            }
+        }
+        let mut out: HashMap<u32, f64> = HashMap::new();
+        for ((pid, _), v) in per {
+            let e = out.entry(pid).or_default();
+            *e = e.max(v);
+        }
+        out.into_iter().map(|(pid, v)| (pid, (v / 100.0).clamp(0.0, 1.0) as f32)).collect()
+    }
+
+    /// Video memory per process id: dedicated, or shared when nothing uses dedicated memory (an
+    /// integrated GPU). Collected only when called (the GPU panel is open).
+    pub fn gpu_memory_per_process(&mut self) -> Vec<(u32, u64)> {
+        if self.gpu.is_none() {
+            return Vec::new();
+        }
+        if self.gpu_mem.is_none() {
+            unsafe {
+                let mut q = 0isize;
+                if PdhOpenQueryW(None, 0, &mut q) != 0 {
+                    return Vec::new();
+                }
+                let (mut d, mut s) = (0isize, 0isize);
+                let (pd, ps) = (wide(r"\GPU Process Memory(*)\Dedicated Usage"), wide(r"\GPU Process Memory(*)\Shared Usage"));
+                if PdhAddEnglishCounterW(q, pcwstr(&pd), 0, &mut d) != 0 || PdhAddEnglishCounterW(q, pcwstr(&ps), 0, &mut s) != 0 {
+                    PdhCloseQuery(q);
+                    return Vec::new();
+                }
+                self.gpu_mem = Some((q, d, s));
+            }
+        }
+        let Some((q, d, s)) = self.gpu_mem else { return Vec::new() };
+        if unsafe { PdhCollectQueryData(q) } != 0 {
+            return Vec::new();
+        }
+        let sum = |c: isize| {
+            let mut m: HashMap<u32, u64> = HashMap::new();
+            for (name, v) in Self::array(c) {
+                if let Some(pid) = instance_pid(&name) {
+                    *m.entry(pid).or_default() += v.max(0.0) as u64;
+                }
+            }
+            m
+        };
+        let dedicated = sum(d);
+        let pick = if dedicated.values().any(|&v| v > 0) { dedicated } else { sum(s) };
+        pick.into_iter().collect()
     }
 
     /// Formatted values of an instance array counter as (instance name, value).
@@ -197,10 +258,31 @@ impl Pdh {
     }
 }
 
+/// The process id in a GPU counter instance name ("pid_1234_luid_...").
+fn instance_pid(name: &str) -> Option<u32> {
+    name.strip_prefix("pid_")?.split('_').next()?.parse().ok()
+}
+
 impl Drop for Pdh {
     fn drop(&mut self) {
         unsafe {
+            if let Some((q, _, _)) = self.gpu_mem {
+                PdhCloseQuery(q);
+            }
             PdhCloseQuery(self.query);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::instance_pid;
+
+    #[test]
+    fn process_ids_come_out_of_gpu_instance_names() {
+        assert_eq!(instance_pid("pid_14708_luid_0x00000000_0x0000F6A1_phys_0_eng_0_engtype_3D"), Some(14708));
+        assert_eq!(instance_pid("pid_4_luid_0x0_0x1_phys_0"), Some(4));
+        assert_eq!(instance_pid("luid_0x0_0x1_phys_0"), None);
+        assert_eq!(instance_pid("pid_x_luid"), None);
     }
 }

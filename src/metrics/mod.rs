@@ -82,6 +82,8 @@ pub struct MetricsData {
     pub top_cpu: Vec<processes::ProcInfo>,
     pub top_mem: Vec<processes::ProcInfo>,
     pub top_io: Vec<processes::ProcInfo>,
+    /// programs using the GPU (load, video memory); sampled only while the GPU panel is open
+    pub top_gpu: Vec<processes::ProcInfo>,
     pub top_n: usize,
     /// memory breakdown for the popup (details only)
     pub mem_processes: u64,
@@ -508,6 +510,13 @@ impl Metrics {
             d.top_mem = self.procs.top_mem.clone();
             d.top_io = self.procs.top_io.clone();
             d.mem_processes = self.procs.mem_total;
+        }
+        if details {
+            if let Some(p) = self.pdh.as_mut() {
+                let load = p.gpu_per_process();
+                let vram = p.gpu_memory_per_process();
+                d.top_gpu = processes::top_gpu(&load, &vram, &self.procs.names, self.procs.top_n);
+            }
         }
         if details {
             unsafe {

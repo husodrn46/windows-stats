@@ -11,7 +11,7 @@ Inspired by [Stats](https://github.com/exelban/stats) for macOS and built on
 - **A strip inside the taskbar**: CPU (a bar per core, P-core / E-core split, history chart), GPU,
   RAM, disk, network, battery and temperature widgets, and ring gauges for CPU, RAM and GPU. When Windows does not allow embedding, the
   strip floats over the taskbar in the same place.
-- **Click a widget for a detail panel**: history charts, top processes, cores and clocks, memory
+- **Click a widget for a detail panel**: history charts, top processes (also the programs using the GPU, with their video memory), cores and clocks, memory
   modules, physical disks (SSD/HDD, temperature), drives, network adapters (Wi-Fi network, IP, MAC,
   link speed), battery, sensors.
 - **Settings window** (right click > Settings…): widgets and their order, colours, theme
