@@ -88,6 +88,9 @@ pub struct Config {
     pub stability_cards: bool,
     /// The newest unexpected restart already told about (seconds since 1970; 0: none yet).
     pub stability_seen: u64,
+    /// Minute history: averages once a minute in a CSV file per day (kept a week), shown as
+    /// the last 24 hours in the panels.
+    pub history: bool,
     /// Motion: values glide between samples, panels slide in. Also off while Windows'
     /// animation effects are off.
     pub animations: bool,
@@ -145,6 +148,7 @@ impl Default for Config {
             seen_version: String::new(),
             stability_cards: true,
             stability_seen: 0,
+            history: true,
             animations: true,
             ai_watch: None,
             ai_processes: Vec::new(),

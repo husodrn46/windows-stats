@@ -807,9 +807,13 @@ fn page_privacy(ui: &mut Ui, cfg: &Config) {
     let on = cfg.update_check == Some(true);
     let r = ui.row(&t("update.auto"), &t("update.auto_desc"));
     ui.toggle(r, on, cfg_fx(move |c| c.update_check = Some(!on)));
+    let on = cfg.history;
+    let r = ui.row(&t("settings.history"), &t("settings.history_desc"));
+    ui.toggle(r, on, cfg_fx(move |c| c.history = !on));
     ui.section(&t("settings.files"));
     let dir = crate::util::config_dir();
     ui.button(None, &t("settings.open_folder"), Effect::Open(dir.display().to_string()));
+    ui.button(None, &t("settings.open_history"), Effect::Open(crate::history::dir().display().to_string()));
     ui.button(None, &t("menu.open_config"), Effect::Open(Config::path().display().to_string()));
     ui.button(None, &t("settings.open_log"), Effect::Open(crate::util::log_path().display().to_string()));
 }

@@ -115,6 +115,8 @@ pub struct MetricsData {
     pub outages: Vec<online::Outage>,
     /// seconds the current outage has lasted (None: online, or too short to count yet)
     pub outage_secs: Option<u64>,
+    /// the last 24 hours, one record per minute, oldest first (shared, not copied per sample)
+    pub history: std::sync::Arc<Vec<crate::history::Minute>>,
     /// CPU package temperature where a sensor source has one (None = not available)
     pub cpu_temp: Option<f32>,
     /// current clock per displayed core, MHz; empty when unknown
