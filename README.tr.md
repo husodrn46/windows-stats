@@ -87,7 +87,7 @@ bağdaştırıcı bilgileri ve sürücü etiketleri gizlendi; kapatılan alanlar
 
 **Bildirimler**
 
-![Bildirim ayarları: mikrofon, kamera, bellek şişmesi ve boş disk alanı kuralları](docs/images/settings-4.png)
+![Bildirim ayarları: mikrofon, kamera, bellek şişmesi, boş disk alanı ve internet kesintisi kuralları](docs/images/settings-4.png)
 
 **Yapay zekâ**
 

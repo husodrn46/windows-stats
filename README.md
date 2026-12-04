@@ -88,7 +88,7 @@ are redacted in the detail panels; the covered areas are marked `[gizlendi]` (hi
 
 **Notifications**
 
-![Notification settings: the microphone, camera, memory growth and disk space rules](docs/images/settings-4.png)
+![Notification settings: the microphone, camera, memory growth, disk space and internet outage rules](docs/images/settings-4.png)
 
 **AI**
 
