@@ -2534,6 +2534,11 @@ impl App {
     /// A click on a toggling row in the popup: flip the item in the config, save, re-render.
     fn popup_action(&mut self, action: popup::Action) {
         match &action {
+            popup::Action::Range(day) => {
+                self.popup.day = *day;
+                self.render_popup(false);
+                return;
+            }
             popup::Action::Reliability => {
                 open_reliability();
                 return;

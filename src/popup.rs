@@ -51,6 +51,8 @@ pub enum Action {
     Copy(String),
     /// open Windows Reliability Monitor (the stability rows)
     Reliability,
+    /// the panels' chart: the last minutes (false) or the last 24 hours (true)
+    Range(bool),
 }
 
 /// A clickable row rectangle, in content coords.
@@ -97,6 +99,8 @@ pub struct Popup {
     /// the process list as shown when the mouse entered it: rows keep their places while the
     /// mouse is over the list so a click lands on the row that was aimed at
     frozen: Option<Vec<crate::metrics::processes::ProcInfo>>,
+    /// the panels show the last 24 hours instead of the last minutes (the tabs under the title)
+    pub day: bool,
     /// index of the hit under the mouse; a change redraws (hover highlights)
     hit_hover: Option<usize>,
     /// mouse position in content coords while it is over the popup
@@ -225,6 +229,7 @@ impl Popup {
             copied: None,
             locks: Vec::new(),
             frozen: None,
+            day: false,
             hit_hover: None,
             mouse: None,
             tip: None,
@@ -515,7 +520,7 @@ impl Popup {
         self.content.resize(w - pad * 2, t.s(900.0));
         self.content.clear();
         let copied = self.copy_progress();
-        let mut ui = Ui { c: &mut self.content, t, w: w - pad * 2, y: 0, hover: self.hover, pie: None, tips: Vec::new(), hits: Vec::new(), icons: &mut self.icons, indent: 0, locks: &mut self.locks, frozen: &mut self.frozen, mouse: self.mouse, copied };
+        let mut ui = Ui { c: &mut self.content, t, w: w - pad * 2, y: 0, hover: self.hover, pie: None, tips: Vec::new(), hits: Vec::new(), icons: &mut self.icons, indent: 0, locks: &mut self.locks, frozen: &mut self.frozen, mouse: self.mouse, copied, day: self.day };
         match kind {
             Kind::Cpu => draw_cpu(&mut ui, m),
             Kind::Mem => draw_mem(&mut ui, m),
@@ -678,6 +683,8 @@ struct Ui<'a> {
     mouse: Option<(i32, i32)>,
     /// text just copied and the flash progress 0..1
     copied: Option<(String, f32)>,
+    /// show the last 24 hours (see `Popup::day`)
+    day: bool,
 }
 
 impl Ui<'_> {
@@ -720,6 +727,70 @@ impl Ui<'_> {
             self.y += h;
         }
         self.space(10.0);
+    }
+
+    /// Title with the module's current value large on the right ("İşlemci ... %24") and the
+    /// subtitle line below.
+    fn title_v(&mut self, title: &str, subtitle: &str, value: &str, color: Color) {
+        let f = self.font(15.0, FW_SEMIBOLD);
+        let vf = self.font(22.0, FW_SEMIBOLD);
+        let (_, th) = self.c.measure_text(title, f);
+        let (vw, vh) = self.c.measure_text(value, vf);
+        // the big value sits on the title line, its baseline a little below the title's
+        let row = th.max(vh - self.t.s(6.0));
+        self.c.draw_text(title, 0, self.y + row - th, f, self.t.text);
+        self.c.draw_text(value, self.w - vw, self.y + row - vh + self.t.s(3.0), vf, color);
+        self.y += row;
+        if !subtitle.is_empty() {
+            let f = self.font(9.5, FW_NORMAL);
+            let (_, h) = self.clipped(subtitle, 0, self.y, self.w - vw - self.t.s(8.0), f, self.t.dim);
+            self.y += h;
+        }
+        self.space(10.0);
+    }
+
+    /// "Now | Last 24 hours" tabs under the title, when there is a history to show; returns
+    /// whether the 24-hour view is on.
+    fn tabs(&mut self, history: bool) -> bool {
+        if !history {
+            return false;
+        }
+        let f = self.font(9.5, FW_NORMAL);
+        let (pad_x, pad_y) = (self.t.s(10.0), self.t.s(3.0));
+        let labels = [t("popup.now"), t("popup.last_24h")];
+        let sizes: Vec<(i32, i32)> = labels.iter().map(|l| self.c.measure_text(l, f)).collect();
+        let h = sizes.iter().map(|s| s.1).max().unwrap_or(0) + pad_y * 2;
+        let total: i32 = sizes.iter().map(|s| s.0 + pad_x * 2).sum::<i32>() + self.t.s(4.0);
+        let r = self.t.s(4.0) as f32;
+        self.c.fill_round_rect(0, self.y, total, h, r, self.t.text.alpha(0.06));
+        let mut x = self.t.s(2.0);
+        for (i, (label, (lw, lh))) in labels.iter().zip(sizes).enumerate() {
+            let w = lw + pad_x * 2;
+            let on = (i == 1) == self.day;
+            if on {
+                self.c.fill_round_rect(x, self.y + self.t.s(2.0), w, h - self.t.s(4.0), r - 1.0, self.t.text.alpha(0.12));
+            }
+            self.c.draw_text(label, x + pad_x, self.y + (h - lh) / 2, f, if on { self.t.text } else { self.t.dim });
+            self.hits.push(Hit { x, y: self.y, w, h, action: Action::Range(i == 1) });
+            x += w;
+        }
+        self.y += h + self.t.s(8.0);
+        self.day
+    }
+
+    /// Two label / value pairs side by side ("System 8%   User 16%").
+    fn row2(&mut self, a: (&str, &str), b: (&str, &str)) {
+        let f = self.font(11.0, FW_NORMAL);
+        let half = (self.w - self.t.s(16.0)) / 2;
+        let mut h = 0;
+        for (i, (label, value)) in [a, b].into_iter().enumerate() {
+            let x = if i == 0 { 0 } else { half + self.t.s(16.0) };
+            let (vw, vh) = self.c.measure_text(value, f);
+            self.clipped(label, x, self.y, half - vw - self.t.s(6.0), f, self.t.dim);
+            self.c.draw_text(value, x + half - vw, self.y, f, self.t.text);
+            h = h.max(vh);
+        }
+        self.y += h + self.t.s(3.0);
     }
 
     fn section(&mut self, name: &str) {
@@ -1099,6 +1170,13 @@ impl Ui<'_> {
                 } else if let Some(img) = self.icons.get(p.pid, icon) {
                     let (w, h, px) = (img.w, img.h, img.px.clone());
                     self.c.draw_image(&px, w, h, inset, iy, icon, icon);
+                } else {
+                    // no icon (system processes): a faint square with the first letter keeps the column
+                    self.c.fill_round_rect(inset, iy, icon, icon, self.t.s(3.0) as f32, self.t.dim.alpha(0.18));
+                    let letter: String = p.name.chars().next().map(|ch| ch.to_uppercase().collect()).unwrap_or_default();
+                    let lf = self.font(8.5, FW_SEMIBOLD);
+                    let (lw, lh) = self.c.measure_text(&letter, lf);
+                    self.c.draw_text(&letter, inset + (icon - lw) / 2, iy + (icon - lh) / 2, lf, self.t.dim);
                 }
                 self.indent = box_w + self.t.s(4.0);
             }
@@ -1163,13 +1241,11 @@ use crate::widgets::temp_color;
 /// "Last 24 hours" from the minute history: the highest value per 5 minutes (0 where nothing was
 /// recorded, the PC was off) and the peak of the day with its time. Nothing before the first minutes.
 fn day_chart(ui: &mut Ui, m: &MetricsData, value: impl Fn(&crate::history::Minute) -> Option<f32>, show: fn(f32) -> String) {
-    if m.history.len() < 2 {
-        return;
-    }
     let now = crate::update::now_secs();
-    ui.section(&t("popup.last_24h"));
-    let b = crate::history::buckets(&m.history, now, 288, &value);
-    ui.chart(&b, 36.0, ui.t.accent);
+    // one point per pixel or fewer: the chart drops the oldest points when there are more
+    let n = (ui.w - ui.t.s(4.0)).max(24) as usize;
+    let b = crate::history::buckets(&m.history, now, n, &value);
+    ui.chart(&b, 70.0, ui.t.accent);
     if let Some((v, at)) = crate::history::peak(&m.history, now, &value) {
         ui.row(&t("popup.peak"), &format!("{} \u{00B7} {}", show(v), crate::aiwatch::when(at)));
     }
@@ -1177,13 +1253,10 @@ fn day_chart(ui: &mut Ui, m: &MetricsData, value: impl Fn(&crate::history::Minut
 
 /// The same for two rates sharing a scale (download / upload, read / write).
 fn day_chart2(ui: &mut Ui, m: &MetricsData, a: fn(&crate::history::Minute) -> f32, b: fn(&crate::history::Minute) -> f32, colors: (Color, Color), labels: (&str, &str), floor: f32) {
-    if m.history.len() < 2 {
-        return;
-    }
     let now = crate::update::now_secs();
-    ui.section(&t("popup.last_24h"));
-    let (va, vb) = (crate::history::buckets(&m.history, now, 288, |x| Some(a(x))), crate::history::buckets(&m.history, now, 288, |x| Some(b(x))));
-    ui.chart2(&va, &vb, 36.0, colors.0, colors.1, floor);
+    let n = (ui.w - ui.t.s(4.0)).max(24) as usize;
+    let (va, vb) = (crate::history::buckets(&m.history, now, n, |x| Some(a(x))), crate::history::buckets(&m.history, now, n, |x| Some(b(x))));
+    ui.chart2(&va, &vb, 70.0, colors.0, colors.1, floor);
     for (f, label) in [(a, labels.0), (b, labels.1)] {
         if let Some((v, at)) = crate::history::peak(&m.history, now, |x| Some(f(x))) {
             ui.row(&t(label), &format!("{} \u{00B7} {}", format_bytes_rate(v as f64), crate::aiwatch::when(at)));
@@ -1215,23 +1288,18 @@ fn with_clock(value: String, mhz: Option<u32>) -> String {
 }
 
 fn draw_cpu(ui: &mut Ui, m: &MetricsData) {
-    let mut line = m.cpu_name.clone();
-    if let Some(c) = m.cpu_temp {
-        if !line.is_empty() {
-            line.push_str(" · ");
-        }
-        line.push_str(&format!("{c:.0} \u{00B0}C"));
+    // the load large in the title; temperature only where the machine reports one
+    let load_c = ui.t.usage(m.cpu_total, ui.t.text);
+    ui.title_v(&t("popup.cpu"), &m.cpu_name, &pct(m.cpu_total), load_c);
+    if ui.tabs(m.history.len() >= 2) {
+        day_chart(ui, m, |x| Some(x.cpu), pct);
+    } else {
+        let hist: Vec<f32> = m.cpu_history.iter().cloned().collect();
+        ui.chart(&hist, 70.0, ui.t.accent);
     }
-    ui.title(&t("popup.cpu"), &line);
-    let hist: Vec<f32> = m.cpu_history.iter().cloned().collect();
-    ui.chart(&hist, 70.0, ui.t.accent);
-    ui.row_colored(&t("popup.load"), &pct(m.cpu_total), ui.t.usage(m.cpu_total, ui.t.text));
-    ui.row(&t("popup.system"), &pct(m.cpu_system));
-    ui.row(&t("popup.user"), &pct(m.cpu_user));
-    ui.row(&t("popup.idle"), &pct((1.0 - m.cpu_total).max(0.0)));
-    match m.cpu_temp {
-        Some(tc) => ui.row_colored(&t("popup.temperature"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc)),
-        None => ui.row_lv(&t("popup.temperature"), &t("popup.not_available"), ui.t.dim, ui.t.dim),
+    ui.row2((&t("popup.system"), &pct(m.cpu_system)), (&t("popup.user"), &pct(m.cpu_user)));
+    if let Some(tc) = m.cpu_temp {
+        ui.row_colored(&t("popup.temperature"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc));
     }
     if m.cpu_sockets > 1 {
         ui.row(&t("popup.sockets"), &m.cpu_sockets.to_string());
@@ -1253,7 +1321,6 @@ fn draw_cpu(ui: &mut Ui, m: &MetricsData) {
     }
     let breaks = m.cpu_breaks();
     ui.cores(&m.cpu_cores, &m.cpu_classes, &breaks, &m.cpu_smt, &m.cpu_ids);
-    day_chart(ui, m, |x| Some(x.cpu), pct);
     ui.section(&t("popup.top_processes"));
     ui.processes(&m.top_cpu, ProcMode::Cpu, m.top_n, true);
     // unexpected restarts in the last 30 days, when there were any; a click opens Reliability Monitor
@@ -1287,14 +1354,16 @@ fn draw_mem(ui: &mut Ui, m: &MetricsData) {
     if let Some(n) = m.mem_channels {
         line.push_str(&format!(" · {}", tf("popup.channels", &[("n", &n.to_string())])));
     }
-    ui.title(&t("popup.memory"), &line);
-    let hist: Vec<f32> = m.mem_history.iter().cloned().collect();
-    ui.chart(&hist, 70.0, ui.t.accent);
-    ui.row_colored(&t("popup.usage"), &pct(m.mem.pct), ui.t.usage(m.mem.pct, ui.t.text));
-    ui.row(&t("popup.used"), &format_bytes(m.mem.used));
-    ui.row(&t("popup.free"), &format_bytes(m.mem.total.saturating_sub(m.mem.used)));
+    let use_c = ui.t.usage(m.mem.pct, ui.t.text);
+    ui.title_v(&t("popup.memory"), &line, &pct(m.mem.pct), use_c);
+    if ui.tabs(m.history.len() >= 2) {
+        day_chart(ui, m, |x| Some(x.mem), pct);
+    } else {
+        let hist: Vec<f32> = m.mem_history.iter().cloned().collect();
+        ui.chart(&hist, 70.0, ui.t.accent);
+    }
+    ui.row2((&t("popup.used"), &format_bytes(m.mem.used)), (&t("popup.free"), &format_bytes(m.mem.total.saturating_sub(m.mem.used))));
     ui.row(&t("popup.committed"), &format!("{} / {}", format_bytes(m.mem.commit_used), format_bytes(m.mem.commit_total)));
-    day_chart(ui, m, |x| Some(x.mem), pct);
     if m.mem_processes > 0 {
         // where the physical memory goes: process private sets, kernel pools, the rest of "used"
         // (driver-locked pages such as VM memory, shared/mapped pages, hardware reserved) and
@@ -1337,23 +1406,25 @@ fn draw_mem(ui: &mut Ui, m: &MetricsData) {
 }
 
 fn draw_gpu(ui: &mut Ui, m: &MetricsData) {
-    ui.title(&t("popup.gpu"), &m.gpu_name);
-    let hist: Vec<f32> = m.gpu_history.iter().cloned().collect();
-    ui.chart(&hist, 70.0, ui.t.accent);
     match m.gpu {
-        Some(v) => ui.row_colored(&t("popup.load"), &pct(v), ui.t.usage(v, ui.t.text)),
-        None => ui.row(&t("popup.load"), &t("popup.na")),
+        Some(v) => {
+            let c = ui.t.usage(v, ui.t.text);
+            ui.title_v(&t("popup.gpu"), &m.gpu_name, &pct(v), c);
+        }
+        None => ui.title_v(&t("popup.gpu"), &m.gpu_name, &t("popup.na"), ui.t.dim),
     }
-    // what the display driver reports; nothing invented when it does not
-    match m.gpu_temp {
-        Some(tc) => ui.row_colored(&t("popup.temperature"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc)),
-        None => ui.row_lv(&t("popup.temperature"), &t("popup.not_available"), ui.t.dim, ui.t.dim),
+    if ui.tabs(m.history.len() >= 2 && m.gpu.is_some()) {
+        day_chart(ui, m, |x| x.gpu, pct);
+    } else {
+        let hist: Vec<f32> = m.gpu_history.iter().cloned().collect();
+        ui.chart(&hist, 70.0, ui.t.accent);
+    }
+    // what the display driver reports; nothing invented when it does not, and no row then
+    if let Some(tc) = m.gpu_temp {
+        ui.row_colored(&t("popup.temperature"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc));
     }
     if let Some(rpm) = m.gpu_fan_rpm {
         ui.row(&t("popup.fan"), &format!("{rpm} RPM"));
-    }
-    if m.gpu.is_some() {
-        day_chart(ui, m, |x| x.gpu, pct);
     }
     if m.vram_budget > 0 {
         let frac = m.vram_used as f32 / m.vram_budget as f32;
@@ -1398,9 +1469,13 @@ fn draw_net(ui: &mut Ui, m: &MetricsData) {
     let tx: Vec<f32> = if show_tx { m.net_history.iter().map(|v| v.1).collect() } else { Vec::new() };
     // download in the accent colour, upload in the neutral grey
     let (down_c, up_c) = (ui.t.accent, ui.t.second());
-    let max = ui.chart2(&rx, &tx, 70.0, down_c, up_c, 10.0 * 1024.0);
     let (down, up) = (t("popup.download"), t("popup.upload"));
-    ui.legend(&[(&down, ui.on_off(down_c, show_rx)), (&up, ui.on_off(up_c, show_tx)), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
+    if ui.tabs(m.history.len() >= 2) {
+        day_chart2(ui, m, |x| x.rx, |x| x.tx, (down_c, up_c), ("popup.peak_down", "popup.peak_up"), 10.0 * 1024.0);
+    } else {
+        let max = ui.chart2(&rx, &tx, 70.0, down_c, up_c, 10.0 * 1024.0);
+        ui.legend(&[(&down, ui.on_off(down_c, show_rx)), (&up, ui.on_off(up_c, show_tx)), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
+    }
     let start = ui.y;
     ui.row_lv(&down, &format_bytes_rate(m.net_rx), ui.on_off(ui.t.dim, show_rx), ui.on_off(down_c, show_rx));
     ui.clickable(start, Action::ToggleNetSeries(true));
@@ -1414,7 +1489,6 @@ fn draw_net(ui: &mut Ui, m: &MetricsData) {
         ui.row(&t("popup.latency"), &ms(m.net_latency));
         ui.row(&t("popup.jitter"), &ms(m.net_jitter));
     }
-    day_chart2(ui, m, |x| x.rx, |x| x.tx, (down_c, up_c), ("popup.peak_down", "popup.peak_up"), 10.0 * 1024.0);
     // the internet connection as Windows sees it, and the outages of today and the last week
     {
         use crate::metrics::online::{day_start, State};
@@ -1505,12 +1579,15 @@ fn draw_disk(ui: &mut Ui, m: &MetricsData) {
     let w: Vec<f32> = m.disk_history.iter().map(|v| v.1).collect();
     // read in the accent colour, write in the neutral grey
     let (read_c, write_c) = (ui.t.accent, ui.t.second());
-    let max = ui.chart2(&r, &w, 70.0, read_c, write_c, 1024.0 * 1024.0);
     let (read, write) = (t("popup.read"), t("popup.write"));
-    ui.legend(&[(&read, read_c), (&write, write_c), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
+    if ui.tabs(m.history.len() >= 2) {
+        day_chart2(ui, m, |x| x.read, |x| x.write, (read_c, write_c), ("popup.peak_read", "popup.peak_write"), 1024.0 * 1024.0);
+    } else {
+        let max = ui.chart2(&r, &w, 70.0, read_c, write_c, 1024.0 * 1024.0);
+        ui.legend(&[(&read, read_c), (&write, write_c), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
+    }
     ui.row_colored(&read, &format_bytes_rate(m.disk_read), read_c);
     ui.row_colored(&write, &format_bytes_rate(m.disk_write), write_c);
-    day_chart2(ui, m, |x| x.read, |x| x.write, (read_c, write_c), ("popup.peak_read", "popup.peak_write"), 1024.0 * 1024.0);
     if !m.disks.is_empty() {
         ui.section(&t("popup.physical_disks"));
         for d in &m.disks {
