@@ -176,6 +176,8 @@ peak_down = "Tải xuống cao nhất"
 peak_up = "Tải lên cao nhất"
 peak_read = "Đọc cao nhất"
 peak_write = "Ghi cao nhất"
+used_shared = "Đã dùng (chia sẻ)"
+now = "Hiện tại"
 
 [about]
 based_on = "Dựa trên winstats của {author} (MIT)"
@@ -186,6 +188,7 @@ license = "Giấy phép MIT"
 per_second = "/s"
 hours_minutes = "{h} giờ {m} phút"
 minutes = "{m} phút"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Tải CPU"
@@ -207,6 +210,8 @@ disk_free = "Dung lượng đĩa trống"
 fired_disk = "Chỉ còn trống {free} trên {drive} (giới hạn {limit})."
 offline = "Gián đoạn internet"
 fired_offline = "Đã mất internet {minutes} phút: {why}."
+card_above = "Trên {limit} trong {seconds} giây, hiện là {value}."
+card_below = "Dưới {limit}, hiện là {value}."
 
 [settings]
 lhm_elevated = "Chạy trình trợ giúp với quyền quản trị"
@@ -316,7 +321,7 @@ auto = "Kiểm tra phiên bản mới"
 auto_desc = "Tối đa một lần mỗi ngày, hỏi GitHub số hiệu bản phát hành mới nhất và cho bạn biết khi có phiên bản mới. GitHub chỉ thấy chính yêu cầu đó (địa chỉ IP của bạn và phiên bản Windows Stats); không có cài đặt, số đo hay mã định danh nào được gửi đi."
 ask = "Windows Stats có nên kiểm tra phiên bản mới không?\n\nTối đa một lần mỗi ngày, ứng dụng hỏi GitHub số hiệu bản phát hành mới nhất và cho bạn biết khi có phiên bản mới; sau đó bạn có thể cập nhật từ Cài đặt > Giới thiệu. GitHub chỉ thấy chính yêu cầu đó (địa chỉ IP của bạn và phiên bản Windows Stats). Không có cài đặt, số đo hay mã định danh nào được gửi đi.\n\nBạn có thể thay đổi điều này bất cứ lúc nào trong Cài đặt > Quyền riêng tư."
 toast_title = "Đã có Windows Stats {version}"
-toast_body = "Bấm để mở Cài đặt > Giới thiệu và cập nhật."
+toast_body = "Windows Stats tải xuống, kiểm tra rồi khởi động lại; cài đặt của bạn được giữ nguyên."
 
 [ai]
 desc = "Khi một mô hình AI cục bộ chạy (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats sẽ nhận biết và ghi lại mức độ máy tính phải làm việc trong thời gian đó: mức cao nhất của CPU, GPU, bộ nhớ video, bộ nhớ và nhiệt độ. Các phiên chỉ được lưu trên máy tính này; tên mô hình được hỏi từ địa chỉ cục bộ của chính chương trình đó (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} giây"
 
 [news]
 title = "Có gì mới trong Windows Stats {version}"
-body = "Cảnh báo giờ đây nêu tên chương trình gây ra cảnh báo. Các cảnh báo mới, tắt cho đến khi bạn bật: micrô hoặc máy ảnh được dùng trong thời gian dài, chương trình có bộ nhớ liên tục tăng, ổ đĩa gần đầy. Bấm để thiết lập."
+body = "Giao diện dịu mắt hơn: một màu nhấn duy nhất, nhãn dễ đọc trên thanh, mức tải trong tiêu đề bảng điều khiển và các tab Hiện tại | 24 giờ qua. Thẻ cho biết điều gì đã xảy ra và có các nút cho biết chúng dẫn tới đâu."
 
 [stability]
 count = "Số lần khởi động lại bất ngờ trong 30 ngày: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "không có mã dừng"
 open = "Bấm để mở Trình theo dõi độ tin cậy"
 setting = "Khởi động lại bất ngờ"
 setting_desc = "Sau khi Windows khởi động lại mà không tắt đúng cách (màn hình xanh, mất điện, bị treo), một thông báo sẽ cho biết một lần thời điểm xảy ra và số lần xảy ra trong 30 ngày qua. Dữ liệu được đọc từ nhật ký sự kiện của chính Windows."
+card_blue_title = "Màn hình xanh · {when}"
+card_blue_body = "Windows đã dừng với {code}."
+card_restart_title = "Khởi động lại bất ngờ · {when}"
+card_restart_body = "Windows khởi động lại mà không tắt máy: do mất điện, treo máy hoặc nhấn nút nguồn."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Lần gián đoạn gần nhất"
 ongoing = "đang diễn ra"
 why_no_internet = "đã kết nối mạng nhưng không truy cập được internet"
 why_no_network = "không có kết nối mạng"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "ĐĨA"
+net = "MẠNG"
+bat = "PIN"
+tmp = "NHIỆT"
+
+[toast]
+close = "Đóng"
+details = "Chi tiết"
+privacy = "Cài đặt quyền riêng tư"
+storage = "Cài đặt lưu trữ"
+network = "Bảng điều khiển mạng"
+reliability = "Trình giám sát độ tin cậy"
+notifications = "Thông báo"
+ai = "Phiên AI"
+update = "Cập nhật"

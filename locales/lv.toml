@@ -176,6 +176,8 @@ peak_down = "Ātrākā lejupielāde"
 peak_up = "Ātrākā augšupielāde"
 peak_read = "Ātrākā lasīšana"
 peak_write = "Ātrākā rakstīšana"
+used_shared = "Izmantots (koplietots)"
+now = "Tagad"
 
 [about]
 version = "Versija {v}"
@@ -186,6 +188,7 @@ based_on = "Veidots uz winstats bāzes, autors {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} h {m} min"
 minutes = "{m} min"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Procesora noslodze"
@@ -207,6 +210,8 @@ disk_free = "Brīvā vieta diskā"
 fired_disk = "Diskā {drive} brīvi palikuši tikai {free} (robeža {limit})."
 offline = "Interneta pārtraukums"
 fired_offline = "Interneta nav jau {minutes} min: {why}."
+card_above = "Virs {limit} jau {seconds} s, tagad {value}."
+card_below = "Zem {limit}, tagad {value}."
 
 [settings]
 lhm_elevated = "Palaist palīgprogrammu kā administratoram"
@@ -316,7 +321,7 @@ auto = "Meklēt jaunas versijas"
 auto_desc = "Ne biežāk kā reizi dienā pieprasa no GitHub jaunākā laidiena numuru un paziņo, kad iznākusi jauna versija. GitHub redz tikai pašu pieprasījumu (jūsu IP adresi un Windows Stats versiju); netiek sūtīti nekādi iestatījumi, rādījumi vai identifikatori."
 ask = "Vai Windows Stats jāmeklē jaunas versijas?\n\nNe biežāk kā reizi dienā lietotne pieprasa no GitHub jaunākā laidiena numuru un paziņo, kad pieejama jauna versija; pēc tam varat atjaunināt sadaļā Iestatījumi > Par. GitHub redz tikai pašu pieprasījumu (jūsu IP adresi un Windows Stats versiju). Netiek sūtīti nekādi iestatījumi, rādījumi vai identifikatori.\n\nTo jebkurā laikā varat mainīt sadaļā Iestatījumi > Konfidencialitāte."
 toast_title = "Pieejama Windows Stats {version}"
-toast_body = "Noklikšķiniet, lai atvērtu Iestatījumi > Par un atjauninātu."
+toast_body = "Windows Stats to lejupielādē, pārbauda un restartējas; jūsu iestatījumi tiek saglabāti."
 
 [ai]
 desc = "Kad darbojas lokāls MI modelis (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats to pamana un piefiksē, cik intensīvi dators tikmēr strādā: augstāko procesora, videokartes, videoatmiņas un atmiņas noslodzi, kā arī augstākās temperatūras. Sesijas tiek glabātas tikai šajā datorā; modeļa nosaukums tiek vaicāts no pašas programmas lokālās adreses (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Jaunumi Windows Stats {version}"
-body = "Brīdinājumos tagad norādīta programma, kas tos izraisa. Jauni brīdinājumi, kas ir izslēgti, līdz tos ieslēgsiet: ilgi izmantots mikrofons vai kamera, programma, kuras atmiņa nepārtraukti aug, gandrīz pilns disks. Noklikšķiniet, lai tos iestatītu."
+body = "Mierīgāks izskats: viena akcentkrāsa, joslā labi salasāmi uzraksti, slodze paneļu virsrakstos un cilnes Tagad | Pēdējās 24 stundas. Kartītēs rakstīts, kas notika, un pogas norāda, uz kurieni tās ved."
 
 [stability]
 count = "Negaidītas restartēšanas 30 dienās: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "bez apturēšanas koda"
 open = "Noklikšķiniet, lai atvērtu uzticamības pārraugu"
 setting = "Negaidītas restartēšanas"
 setting_desc = "Kad Windows ir restartējusies bez pareizas izslēgšanas (zilais ekrāns, strāvas zudums, uzkāršanās), paziņojums vienreiz parāda, kad tas notika un cik bieži tas noticis pēdējās 30 dienās. Dati tiek nolasīti no paša Windows notikumu žurnāla."
+card_blue_title = "Zilais ekrāns · {when}"
+card_blue_body = "Windows apstājās ar {code}."
+card_restart_title = "Negaidīta restartēšana · {when}"
+card_restart_body = "Windows restartējās bez izslēgšanas: strāvas zudums, sasalšana vai barošanas poga."
 
 [online]
 section = "Internets"
@@ -370,3 +379,23 @@ last = "Pēdējais pārtraukums"
 ongoing = "turpinās"
 why_no_internet = "savienojums ar tīklu ir, bet internets nav sasniedzams"
 why_no_network = "nav tīkla savienojuma"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "TĪKL"
+bat = "AKUM"
+tmp = "TEMP"
+
+[toast]
+close = "Aizvērt"
+details = "Detaļas"
+privacy = "Konfidencialitātes iestatījumi"
+storage = "Krātuves iestatījumi"
+network = "Tīkla panelis"
+reliability = "Uzticamības monitors"
+notifications = "Paziņojumi"
+ai = "MI sesijas"
+update = "Atjaunināt"

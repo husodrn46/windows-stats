@@ -176,6 +176,8 @@ peak_down = "Högsta nedladdning"
 peak_up = "Högsta uppladdning"
 peak_read = "Högsta läsning"
 peak_write = "Högsta skrivning"
+used_shared = "Använt (delat)"
+now = "Nu"
 
 [about]
 version = "Version {v}"
@@ -186,6 +188,7 @@ based_on = "Baserat på winstats av {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} tim {m} min"
 minutes = "{m} min"
+percent = "{n} %"
 
 [alerts]
 cpu_load = "Processorbelastning"
@@ -207,6 +210,8 @@ disk_free = "Ledigt diskutrymme"
 fired_disk = "Bara {free} ledigt på {drive} (gräns {limit})."
 offline = "Internetavbrott"
 fired_offline = "Inget internet i {minutes} min: {why}."
+card_above = "Över {limit} i {seconds} s, nu {value}."
+card_below = "Under {limit}, nu {value}."
 
 [settings]
 lhm_elevated = "Kör hjälpprogrammet som administratör"
@@ -316,7 +321,7 @@ auto = "Sök efter nya versioner"
 auto_desc = "Frågar GitHub högst en gång om dagen efter det senaste versionsnumret och meddelar dig när en ny version har kommit. GitHub ser bara själva förfrågan (din IP-adress och Windows Stats-versionen); inga inställningar, mätvärden eller identifierare skickas."
 ask = "Ska Windows Stats söka efter nya versioner?\n\nHögst en gång om dagen frågar det GitHub efter det senaste versionsnumret och meddelar dig när en ny version finns; du kan sedan uppdatera under Inställningar > Om. GitHub ser bara själva förfrågan (din IP-adress och Windows Stats-versionen). Inga inställningar, mätvärden eller identifierare skickas.\n\nDu kan ändra detta när som helst under Inställningar > Sekretess."
 toast_title = "Windows Stats {version} är tillgänglig"
-toast_body = "Klicka för att öppna Inställningar > Om och uppdatera."
+toast_body = "Windows Stats hämtar den, kontrollerar den och startar om; dina inställningar behålls."
 
 [ai]
 desc = "När en lokal AI-modell körs (Ollama, llama.cpp, KoboldCpp, LocalAI) märker Windows Stats det och noterar hur hårt datorn arbetar under tiden: de högsta värdena för processor, grafikkort, grafikminne, minne och temperaturer. Sessioner sparas bara på den här datorn; modellens namn hämtas från programmets egen lokala adress (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Nytt i Windows Stats {version}"
-body = "Varningar anger nu vilket program som ligger bakom. Nya varningar, avstängda tills du slår på dem: mikrofon eller kamera som används länge, ett program vars minne fortsätter att växa, en disk som nästan är full. Klicka för att ställa in dem."
+body = "Ett lugnare utseende: en accentfärg, rubriker som går att läsa i fältet, belastningen i panelrubrikerna och flikarna Nu | Senaste 24 timmarna. Korten säger vad som hänt och har knappar som visar vart de leder."
 
 [stability]
 count = "Oväntade omstarter på 30 dagar: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "ingen stoppkod"
 open = "Klicka för Tillförlitlighetsövervakaren"
 setting = "Oväntade omstarter"
 setting_desc = "När Windows har startats om utan att stängas ned korrekt (en blåskärm, ett strömavbrott, en frysning) visar en avisering en gång när det hände och hur ofta det har hänt de senaste 30 dagarna. Läses från Windows egen händelselogg."
+card_blue_title = "Blåskärm · {when}"
+card_blue_body = "Windows stoppades med {code}."
+card_restart_title = "Oväntad omstart · {when}"
+card_restart_body = "Windows startade om utan att stängas av: ett strömavbrott, en frysning eller strömknappen."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Senaste avbrott"
 ongoing = "pågår"
 why_no_internet = "ansluten till nätverket, men internet kan inte nås"
 why_no_network = "ingen nätverksanslutning"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "NÄT"
+bat = "BAT"
+tmp = "TEMP"
+
+[toast]
+close = "Stäng"
+details = "Detaljer"
+privacy = "Sekretessinställningar"
+storage = "Lagringsinställningar"
+network = "Nätverkspanelen"
+reliability = "Tillförlitlighetsövervakaren"
+notifications = "Aviseringar"
+ai = "AI-sessioner"
+update = "Uppdatera"

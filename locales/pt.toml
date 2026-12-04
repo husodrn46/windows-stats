@@ -176,6 +176,8 @@ peak_down = "Receção máxima"
 peak_up = "Envio máximo"
 peak_read = "Leitura máxima"
 peak_write = "Escrita máxima"
+used_shared = "Usada (partilhada)"
+now = "Agora"
 
 [about]
 version = "Versão {v}"
@@ -186,6 +188,7 @@ based_on = "Baseado no winstats de {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} h {m} min"
 minutes = "{m} min"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Carga do processador"
@@ -207,6 +210,8 @@ disk_free = "Espaço livre em disco"
 fired_disk = "Restam apenas {free} livres em {drive} (limite {limit})."
 offline = "Falha de Internet"
 fired_offline = "Sem Internet há {minutes} min: {why}."
+card_above = "Acima de {limit} há {seconds} s, agora {value}."
+card_below = "Abaixo de {limit}, agora {value}."
 
 [settings]
 lhm_elevated = "Executar o processo auxiliar como administrador"
@@ -316,7 +321,7 @@ auto = "Procurar novas versões"
 auto_desc = "No máximo uma vez por dia, pede ao GitHub o número da versão mais recente e avisa-o quando sai uma nova versão. O GitHub só vê o próprio pedido (o seu endereço IP e a versão do Windows Stats); não são enviadas definições, leituras nem identificadores."
 ask = "O Windows Stats deve procurar novas versões?\n\nNo máximo uma vez por dia, pede ao GitHub o número da versão mais recente e avisa-o quando houver uma nova versão disponível; pode então atualizar em Definições > Acerca de. O GitHub só vê o próprio pedido (o seu endereço IP e a versão do Windows Stats). Não são enviadas definições, leituras nem identificadores.\n\nPode alterar isto em qualquer momento em Definições > Privacidade."
 toast_title = "O Windows Stats {version} está disponível"
-toast_body = "Clique para abrir Definições > Acerca de e atualizar."
+toast_body = "O Windows Stats transfere-a, verifica-a e reinicia; as suas definições são mantidas."
 
 [ai]
 desc = "Quando um modelo de IA local está em execução (Ollama, llama.cpp, KoboldCpp, LocalAI), o Windows Stats deteta-o e regista o esforço do computador entretanto: os máximos de processador, placa gráfica, memória de vídeo, memória e temperaturas. As sessões são guardadas apenas neste computador; o nome do modelo é pedido ao próprio endereço local do programa (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Novidades do Windows Stats {version}"
-body = "Os avisos indicam agora o programa que os causa. Novos avisos, desativados até os ativar: microfone ou câmara em utilização durante muito tempo, um programa cuja memória não para de crescer e um disco quase cheio. Clique para os configurar."
+body = "Um aspeto mais calmo: uma única cor de destaque, legendas legíveis na barra, a carga nos títulos dos painéis e separadores Agora | Últimas 24 horas. Os cartões dizem o que aconteceu e têm botões que indicam para onde levam."
 
 [stability]
 count = "Reinícios inesperados em 30 dias: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "sem código de paragem"
 open = "Clique para abrir o Monitor de Fiabilidade"
 setting = "Reinícios inesperados"
 setting_desc = "Depois de o Windows reiniciar sem ter encerrado corretamente (um ecrã azul, uma falha de energia, um bloqueio), uma notificação indica uma única vez quando aconteceu e quantas vezes nos últimos 30 dias. Lido a partir do próprio registo de eventos do Windows."
+card_blue_title = "Ecrã azul · {when}"
+card_blue_body = "O Windows parou com {code}."
+card_restart_title = "Reinício inesperado · {when}"
+card_restart_body = "O Windows reiniciou sem encerrar: falha de energia, bloqueio ou botão de ligar/desligar."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Última falha"
 ongoing = "em curso"
 why_no_internet = "ligado à rede, mas não é possível aceder à Internet"
 why_no_network = "sem ligação de rede"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISCO"
+net = "REDE"
+bat = "BAT"
+tmp = "TEMP"
+
+[toast]
+close = "Fechar"
+details = "Detalhes"
+privacy = "Definições de privacidade"
+storage = "Definições de armazenamento"
+network = "Painel de rede"
+reliability = "Monitor de Fiabilidade"
+notifications = "Notificações"
+ai = "Sessões de IA"
+update = "Atualizar"

@@ -176,6 +176,8 @@ peak_down = "Max. download"
 peak_up = "Max. upload"
 peak_read = "Max. lezen"
 peak_write = "Max. schrijven"
+used_shared = "Gebruikt (gedeeld)"
+now = "Nu"
 
 [about]
 version = "Versie {v}"
@@ -186,6 +188,7 @@ based_on = "Gebaseerd op winstats van {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} u {m} min"
 minutes = "{m} min"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Processorbelasting"
@@ -207,6 +210,8 @@ disk_free = "Vrije schijfruimte"
 fired_disk = "Nog maar {free} vrij op {drive} (limiet {limit})."
 offline = "Internetstoring"
 fired_offline = "Al {minutes} min geen internet: {why}."
+card_above = "Boven {limit} gedurende {seconds} s, nu {value}."
+card_below = "Onder {limit}, nu {value}."
 
 [settings]
 lhm_elevated = "Hulpprogramma als administrator uitvoeren"
@@ -316,7 +321,7 @@ auto = "Controleren op nieuwe versies"
 auto_desc = "Vraagt GitHub hooguit één keer per dag naar het nieuwste releasenummer en laat je weten wanneer er een nieuwe versie is. GitHub ziet alleen het verzoek zelf (je IP-adres en de versie van Windows Stats); er worden geen instellingen, meetwaarden of identificatiegegevens verzonden."
 ask = "Moet Windows Stats controleren op nieuwe versies?\n\nHooguit één keer per dag vraagt het GitHub naar het nieuwste releasenummer en laat het je weten wanneer er een nieuwe versie beschikbaar is; je kunt dan bijwerken via Instellingen > Over. GitHub ziet alleen het verzoek zelf (je IP-adres en de versie van Windows Stats). Er worden geen instellingen, meetwaarden of identificatiegegevens verzonden.\n\nJe kunt dit altijd wijzigen via Instellingen > Privacy."
 toast_title = "Windows Stats {version} is beschikbaar"
-toast_body = "Klik om Instellingen > Over te openen en bij te werken."
+toast_body = "Windows Stats downloadt de update, controleert die en start opnieuw op; je instellingen blijven behouden."
 
 [ai]
 desc = "Als er een lokaal AI-model draait (Ollama, llama.cpp, KoboldCpp, LocalAI), merkt Windows Stats dat op en houdt het bij hoe hard de computer intussen werkt: de hoogste waarden voor processor, grafische kaart, videogeheugen, geheugen en temperaturen. Sessies worden alleen op deze computer bewaard; de naam van het model wordt opgevraagd via het eigen lokale adres van het programma (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Nieuw in Windows Stats {version}"
-body = "Waarschuwingen noemen nu het programma dat erachter zit. Nieuwe waarschuwingen, uit totdat je ze aanzet: microfoon of camera lang in gebruik, een programma waarvan het geheugen blijft groeien, een schijf die bijna vol is. Klik om ze in te stellen."
+body = "Een rustiger uiterlijk: één accentkleur, leesbare labels op de balk, de belasting in de paneeltitels en de tabbladen Nu | Afgelopen 24 uur. Meldingen vertellen wat er is gebeurd en hebben knoppen die laten zien waar ze naartoe leiden."
 
 [stability]
 count = "Onverwachte herstarts in 30 dagen: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "geen stopcode"
 open = "Klik voor Betrouwbaarheidscontrole"
 setting = "Onverwachte herstarts"
 setting_desc = "Nadat Windows opnieuw is opgestart zonder netjes af te sluiten (een blauw scherm, stroomuitval, vastlopen), toont een melding één keer wanneer het gebeurde en hoe vaak in de afgelopen 30 dagen. Gelezen uit het eigen gebeurtenislogboek van Windows."
+card_blue_title = "Blauw scherm · {when}"
+card_blue_body = "Windows is gestopt met {code}."
+card_restart_title = "Onverwachte herstart · {when}"
+card_restart_body = "Windows is opnieuw opgestart zonder af te sluiten: een stroomstoring, een vastlopende pc of de aan/uit-knop."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Laatste storing"
 ongoing = "nog bezig"
 why_no_internet = "verbonden met het netwerk, maar internet is niet bereikbaar"
 why_no_network = "geen netwerkverbinding"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "NET"
+bat = "BAT"
+tmp = "TEMP"
+
+[toast]
+close = "Sluiten"
+details = "Details"
+privacy = "Privacyinstellingen"
+storage = "Opslaginstellingen"
+network = "Netwerkpaneel"
+reliability = "Betrouwbaarheidscontrole"
+notifications = "Meldingen"
+ai = "AI-sessies"
+update = "Bijwerken"

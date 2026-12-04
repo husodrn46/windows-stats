@@ -177,6 +177,8 @@ peak_down = "Highest download"
 peak_up = "Highest upload"
 peak_read = "Highest read"
 peak_write = "Highest write"
+used_shared = "Used (shared)"
+now = "Now"
 
 [about]
 version = "Version {v}"
@@ -187,6 +189,7 @@ based_on = "Based on winstats by {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} h {m} min"
 minutes = "{m} min"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "CPU load"
@@ -208,6 +211,8 @@ disk_free = "Free disk space"
 fired_disk = "Only {free} free left on {drive} (limit {limit})."
 offline = "Internet outage"
 fired_offline = "No internet for {minutes} min: {why}."
+card_above = "Above {limit} for {seconds} s, now {value}."
+card_below = "Below {limit}, now {value}."
 
 [settings]
 lhm_elevated = "Run the helper as administrator"
@@ -317,7 +322,7 @@ auto = "Check for new versions"
 auto_desc = "At most once a day, asks GitHub for the latest release number and tells you when a new version is out. GitHub only sees the request itself (your IP address and the Windows Stats version); no settings, readings or identifiers are sent."
 ask = "Should Windows Stats check for new versions?\n\nAt most once a day it asks GitHub for the latest release number and tells you when a new version is available; you can then update from Settings > About. GitHub only sees the request itself (your IP address and the Windows Stats version). No settings, readings or identifiers are sent.\n\nYou can change this at any time in Settings > Privacy."
 toast_title = "Windows Stats {version} is available"
-toast_body = "Click to open Settings > About and update."
+toast_body = "Windows Stats downloads it, checks it and restarts; your settings are kept."
 
 [ai]
 desc = "When a local AI model runs (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats notices it and notes how hard the computer works meanwhile: the highest CPU, GPU, video memory, memory and temperatures. Sessions are kept only on this computer; the model's name is asked from the program's own local address (127.0.0.1)."
@@ -344,7 +349,7 @@ seconds = "{n} s"
 
 [news]
 title = "New in Windows Stats {version}"
-body = "Warnings now name the program behind them. New warnings, off until you switch them on: the microphone or camera in use for long, a program whose memory keeps growing, a disk that is almost full. Click to set them up."
+body = "A calmer look: one accent colour, captions you can read on the strip, the load in the panel titles and Now | Last 24 hours tabs. Cards say what happened and have buttons that say where they lead."
 
 [stability]
 count = "Unexpected restarts in 30 days: {n}."
@@ -356,6 +361,10 @@ no_stop_short = "no stop code"
 open = "Click for Reliability Monitor"
 setting = "Unexpected restarts"
 setting_desc = "Once after Windows restarted without shutting down cleanly (a blue screen, a power loss, a freeze), a card says when it happened and how often in the last 30 days. Read from Windows' own event log."
+card_blue_title = "Blue screen · {when}"
+card_blue_body = "Windows stopped with {code}."
+card_restart_title = "Unexpected restart · {when}"
+card_restart_body = "Windows restarted without shutting down: a power loss, a freeze or the power button."
 
 [online]
 section = "Internet"
@@ -371,3 +380,23 @@ last = "Last outage"
 ongoing = "ongoing"
 why_no_internet = "connected to the network, but the internet cannot be reached"
 why_no_network = "no network connection"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "NET"
+bat = "BAT"
+tmp = "TEMP"
+
+[toast]
+close = "Close"
+details = "Details"
+privacy = "Privacy settings"
+storage = "Storage settings"
+network = "Network panel"
+reliability = "Reliability Monitor"
+notifications = "Notifications"
+ai = "AI sessions"
+update = "Update"

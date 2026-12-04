@@ -176,6 +176,8 @@ peak_down = "最大ダウンロード"
 peak_up = "最大アップロード"
 peak_read = "最大読み取り"
 peak_write = "最大書き込み"
+used_shared = "使用中 (共有)"
+now = "現在"
 
 [about]
 version = "バージョン {v}"
@@ -186,6 +188,7 @@ based_on = "{author} による winstats がベース (MIT)"
 per_second = "/s"
 hours_minutes = "{h} 時間 {m} 分"
 minutes = "{m} 分"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "CPU 負荷"
@@ -207,6 +210,8 @@ disk_free = "ディスクの空き領域"
 fired_disk = "{drive} の空き領域が残り {free} しかありません (しきい値 {limit})。"
 offline = "インターネットの切断"
 fired_offline = "{minutes} 分間インターネットに接続できません: {why}。"
+card_above = "{limit} を {seconds} 秒間超えています。現在 {value}。"
+card_below = "{limit} を下回っています。現在 {value}。"
 
 [settings]
 lhm_elevated = "ヘルパーを管理者として実行"
@@ -316,7 +321,7 @@ auto = "新しいバージョンの確認"
 auto_desc = "1 日に 1 回まで GitHub に最新のリリース番号を問い合わせ、新しいバージョンが公開されるとお知らせします。GitHub に伝わるのは要求そのもの (IP アドレスと Windows Stats のバージョン) だけです。設定、測定値、識別子は一切送信されません。"
 ask = "Windows Stats で新しいバージョンを確認しますか?\n\n1 日に 1 回まで GitHub に最新のリリース番号を問い合わせ、新しいバージョンが利用可能になるとお知らせします。その後、「設定 > バージョン情報」から更新できます。GitHub に伝わるのは要求そのもの (IP アドレスと Windows Stats のバージョン) だけです。設定、測定値、識別子は一切送信されません。\n\nこの設定は「設定 > プライバシー」でいつでも変更できます。"
 toast_title = "Windows Stats {version} を利用できます"
-toast_body = "クリックして「設定 > バージョン情報」を開き、更新します。"
+toast_body = "Windows Stats がダウンロードと確認を行い、再起動します。設定は保持されます。"
 
 [ai]
 desc = "ローカル AI モデル (Ollama、llama.cpp、KoboldCpp、LocalAI) が実行されると、Windows Stats がそれを検出し、その間のコンピューターの負荷として CPU、GPU、ビデオ メモリ、メモリの最大値と最高温度を記録します。セッションはこのコンピューターにのみ保存されます。モデル名は、そのプログラム自身のローカル アドレス (127.0.0.1) に問い合わせて取得します。"
@@ -343,7 +348,7 @@ seconds = "{n} 秒"
 
 [news]
 title = "Windows Stats {version} の新機能"
-body = "警告に、その原因となっているプログラムの名前が表示されるようになりました。新しい警告 (オンにするまではオフ): マイクやカメラの長時間の使用、メモリ使用量が増え続けるプログラム、空き容量がほとんどないディスク。クリックして設定します。"
+body = "より落ち着いた見た目に: アクセントカラーは 1 色、バーで読みやすいラベル、パネルタイトルに負荷を表示、「現在」|「過去 24 時間」タブ。通知カードは何が起きたかを伝え、ボタンで移動先が分かります。"
 
 [stability]
 count = "過去 30 日間の予期しない再起動: {n} 回。"
@@ -355,6 +360,10 @@ no_stop_short = "停止コードなし"
 open = "クリックすると信頼性モニターを開きます"
 setting = "予期しない再起動"
 setting_desc = "Windows が正常にシャットダウンされずに再起動した後 (ブルースクリーン、電源の喪失、フリーズ)、それがいつ起きたかと過去 30 日間の発生回数を通知で 1 回知らせます。Windows 自身のイベント ログから読み取ります。"
+card_blue_title = "ブルースクリーン · {when}"
+card_blue_body = "Windows が {code} で停止しました。"
+card_restart_title = "予期しない再起動 · {when}"
+card_restart_body = "Windows が正常にシャットダウンせずに再起動しました。停電、フリーズ、または電源ボタンが原因です。"
 
 [online]
 section = "インターネット"
@@ -370,3 +379,23 @@ last = "直近の切断"
 ongoing = "継続中"
 why_no_internet = "ネットワークには接続されていますが、インターネットに接続できません"
 why_no_network = "ネットワークに接続されていません"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "通信"
+bat = "電池"
+tmp = "温度"
+
+[toast]
+close = "閉じる"
+details = "詳細"
+privacy = "プライバシー設定"
+storage = "ストレージ設定"
+network = "ネットワークパネル"
+reliability = "信頼性モニター"
+notifications = "通知"
+ai = "AI セッション"
+update = "更新"

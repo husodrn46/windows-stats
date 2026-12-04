@@ -176,6 +176,8 @@ peak_down = "Letöltési csúcs"
 peak_up = "Feltöltési csúcs"
 peak_read = "Olvasási csúcs"
 peak_write = "Írási csúcs"
+used_shared = "Használt (megosztott)"
+now = "Most"
 
 [about]
 version = "Verzió: {v}"
@@ -186,6 +188,7 @@ based_on = "Alapja: {author} winstats programja (MIT)"
 per_second = "/s"
 hours_minutes = "{h} óra {m} perc"
 minutes = "{m} perc"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Processzorterhelés"
@@ -207,6 +210,8 @@ disk_free = "Szabad lemezterület"
 fired_disk = "{drive}: már csak {free} szabad hely maradt (korlát: {limit})."
 offline = "Internetkimaradás"
 fired_offline = "{minutes} perce nincs internet: {why}."
+card_above = "{seconds} mp óta {limit} felett, most {value}."
+card_below = "{limit} alatt, most {value}."
 
 [settings]
 lhm_elevated = "Segédprogram futtatása rendszergazdaként"
@@ -316,7 +321,7 @@ auto = "Új verziók keresése"
 auto_desc = "Naponta legfeljebb egyszer lekérdezi a GitHubtól a legújabb kiadás számát, és szól, ha új verzió jelent meg. A GitHub csak magát a kérést látja (az Ön IP-címét és a Windows Stats verzióját); beállításokat, mért értékeket vagy azonosítókat nem küld."
 ask = "Keressen a Windows Stats új verziókat?\n\nNaponta legfeljebb egyszer lekérdezi a GitHubtól a legújabb kiadás számát, és szól, ha új verzió érhető el; ezután a Beállítások > Névjegy oldalon frissíthet. A GitHub csak magát a kérést látja (az Ön IP-címét és a Windows Stats verzióját). Beállításokat, mért értékeket vagy azonosítókat nem küld.\n\nEzt bármikor módosíthatja a Beállítások > Adatvédelem oldalon."
 toast_title = "Elérhető a Windows Stats {version}"
-toast_body = "Kattintson a Beállítások > Névjegy megnyitásához és a frissítéshez."
+toast_body = "A Windows Stats letölti, ellenőrzi és újraindul; a beállításai megmaradnak."
 
 [ai]
 desc = "Amikor egy helyi MI-modell fut (Ollama, llama.cpp, KoboldCpp, LocalAI), a Windows Stats észleli, és feljegyzi, mennyire dolgozik közben a számítógép: a processzor, a videokártya, a videomemória és a memória legnagyobb terhelését, valamint a legmagasabb hőmérsékleteket. A munkamenetek csak ezen a számítógépen tárolódnak; a modell nevét a program saját helyi címétől (127.0.0.1) kérdezi le."
@@ -343,7 +348,7 @@ seconds = "{n} mp"
 
 [news]
 title = "A Windows Stats {version} újdonságai"
-body = "A figyelmeztetések mostantól megnevezik az okozó programot. Új figyelmeztetések, amelyek bekapcsolásig ki vannak kapcsolva: sokáig használt mikrofon vagy kamera, folyamatosan növekvő memóriájú program, majdnem megtelt lemez. Kattintson a beállításukhoz."
+body = "Nyugodtabb megjelenés: egyetlen kiemelőszín, a sávon jól olvasható feliratok, a terhelés a panelek címében, valamint Most | Az elmúlt 24 óra fülek. Az értesítések leírják, mi történt, és a gombjaik megmutatják, hová vezetnek."
 
 [stability]
 count = "Váratlan újraindulások 30 nap alatt: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "nincs leállítási kód"
 open = "Kattintson a Megbízhatósági figyelőhöz"
 setting = "Váratlan újraindulások"
 setting_desc = "Ha a Windows szabályos leállítás nélkül indult újra (kék képernyő, áramkimaradás, lefagyás), utána egyszer értesítés jelzi, mikor történt, és hányszor fordult elő az elmúlt 30 napban. Az adatok a Windows saját eseménynaplójából származnak."
+card_blue_title = "Kék képernyő · {when}"
+card_blue_body = "A Windows leállt a következő kóddal: {code}."
+card_restart_title = "Váratlan újraindulás · {when}"
+card_restart_body = "A Windows leállítás nélkül újraindult: áramkimaradás, lefagyás vagy a bekapcsológomb miatt."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Utolsó kimaradás"
 ongoing = "folyamatban"
 why_no_internet = "van hálózati kapcsolat, de az internet nem érhető el"
 why_no_network = "nincs hálózati kapcsolat"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "LEMEZ"
+net = "HÁLÓ"
+bat = "AKKU"
+tmp = "HŐ"
+
+[toast]
+close = "Bezárás"
+details = "Részletek"
+privacy = "Adatvédelmi beállítások"
+storage = "Tárhelybeállítások"
+network = "Hálózat panel"
+reliability = "Megbízhatósági figyelő"
+notifications = "Értesítések"
+ai = "MI-munkamenetek"
+update = "Frissítés"

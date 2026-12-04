@@ -176,6 +176,8 @@ peak_down = "Didžiausias atsisiuntimas"
 peak_up = "Didžiausias išsiuntimas"
 peak_read = "Didžiausias skaitymas"
 peak_write = "Didžiausias rašymas"
+used_shared = "Naudojama (bendrinama)"
+now = "Dabar"
 
 [about]
 version = "Versija {v}"
@@ -186,6 +188,7 @@ based_on = "Pagrįsta programa winstats (autorius {author}, MIT)"
 per_second = "/s"
 hours_minutes = "{h} val. {m} min"
 minutes = "{m} min"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Procesoriaus apkrova"
@@ -207,6 +210,8 @@ disk_free = "Laisva vieta diske"
 fired_disk = "Diske {drive} liko tik {free} laisvos vietos (riba {limit})."
 offline = "Interneto sutrikimas"
 fired_offline = "Interneto nėra jau {minutes} min: {why}."
+card_above = "Daugiau nei {limit} jau {seconds} s, dabar {value}."
+card_below = "Mažiau nei {limit}, dabar {value}."
 
 [settings]
 lhm_elevated = "Paleisti pagalbinę programą administratoriaus teisėmis"
@@ -316,7 +321,7 @@ auto = "Ieškoti naujų versijų"
 auto_desc = "Ne dažniau kaip kartą per dieną paklausia GitHub naujausios versijos numerio ir praneša, kai išleidžiama nauja versija. GitHub mato tik pačią užklausą (jūsų IP adresą ir Windows Stats versiją); jokie parametrai, rodmenys ar identifikatoriai nesiunčiami."
 ask = "Ar Windows Stats turėtų ieškoti naujų versijų?\n\nNe dažniau kaip kartą per dieną programa paklausia GitHub naujausios versijos numerio ir praneša, kai yra nauja versija; tada galėsite atnaujinti per Parametrai > Apie. GitHub mato tik pačią užklausą (jūsų IP adresą ir Windows Stats versiją). Jokie parametrai, rodmenys ar identifikatoriai nesiunčiami.\n\nTai bet kada galite pakeisti per Parametrai > Privatumas."
 toast_title = "Pasiekiama Windows Stats {version}"
-toast_body = "Spustelėkite, kad atidarytumėte Parametrai > Apie ir atnaujintumėte."
+toast_body = "Windows Stats ją atsisiunčia, patikrina ir paleidžia iš naujo; jūsų parametrai išsaugomi."
 
 [ai]
 desc = "Kai veikia vietinis DI modelis (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats tai pastebi ir užfiksuoja, kiek tuo metu dirba kompiuteris: didžiausią procesoriaus, vaizdo plokštės, vaizdo atminties ir atminties apkrovą bei aukščiausias temperatūras. Seansai saugomi tik šiame kompiuteryje; modelio pavadinimo klausiama pačios programos vietiniu adresu (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Kas naujo Windows Stats {version}"
-body = "Įspėjimuose dabar nurodoma juos sukėlusi programa. Nauji įspėjimai, išjungti, kol jų neįjungsite: ilgai naudojamas mikrofonas ar kamera, programa, kurios atmintis vis auga, beveik pilnas diskas. Spustelėkite, kad juos nustatytumėte."
+body = "Ramesnė išvaizda: viena akcento spalva, juostoje gerai įskaitomi užrašai, apkrova skydelių pavadinimuose ir skirtukai Dabar | Paskutinės 24 valandos. Kortelėse parašyta, kas įvyko, o mygtukai rodo, kur jie nuveda."
 
 [stability]
 count = "Netikėtų paleidimų iš naujo per 30 dienų: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "be stabdymo kodo"
 open = "Spustelėkite, kad atidarytumėte patikimumo stebėjimo priemonę"
 setting = "Netikėti paleidimai iš naujo"
 setting_desc = "Kai Windows paleidžiama iš naujo tinkamai neišsijungusi (mėlynasis ekranas, dingęs maitinimas, užstrigimas), pranešimas vieną kartą parodo, kada tai įvyko ir kaip dažnai kartojosi per paskutines 30 dienų. Duomenys skaitomi iš pačios Windows įvykių žurnalo."
+card_blue_title = "Mėlynasis ekranas · {when}"
+card_blue_body = "Windows sustojo su {code}."
+card_restart_title = "Netikėtas paleidimas iš naujo · {when}"
+card_restart_body = "Windows paleista iš naujo jos neišjungus: dingo maitinimas, sistema užstrigo arba paspaustas maitinimo mygtukas."
 
 [online]
 section = "Internetas"
@@ -370,3 +379,23 @@ last = "Paskutinis sutrikimas"
 ongoing = "tęsiasi"
 why_no_internet = "prisijungta prie tinklo, bet internetas nepasiekiamas"
 why_no_network = "nėra tinklo ryšio"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "TINK"
+bat = "BAT"
+tmp = "TEMP"
+
+[toast]
+close = "Uždaryti"
+details = "Išsamiau"
+privacy = "Privatumo parametrai"
+storage = "Saugyklos parametrai"
+network = "Tinklo skydelis"
+reliability = "Patikimumo monitorius"
+notifications = "Pranešimai"
+ai = "DI seansai"
+update = "Atnaujinti"

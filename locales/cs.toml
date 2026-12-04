@@ -176,6 +176,8 @@ peak_down = "Nejvyšší příjem"
 peak_up = "Nejvyšší odesílání"
 peak_read = "Nejvyšší čtení"
 peak_write = "Nejvyšší zápis"
+used_shared = "Použito (sdílená)"
+now = "Nyní"
 
 [about]
 version = "Verze {v}"
@@ -186,6 +188,7 @@ based_on = "Vychází z winstats od autora {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} h {m} min"
 minutes = "{m} min"
+percent = "{n} %"
 
 [alerts]
 cpu_load = "Zátěž procesoru"
@@ -207,6 +210,8 @@ disk_free = "Volné místo na disku"
 fired_disk = "Na {drive} zbývá volných jen {free} (limit {limit})."
 offline = "Výpadek internetu"
 fired_offline = "Bez internetu už {minutes} min: {why}."
+card_above = "Nad {limit} po dobu {seconds} s, nyní {value}."
+card_below = "Pod {limit}, nyní {value}."
 
 [settings]
 lhm_elevated = "Spouštět pomocný program jako správce"
@@ -316,7 +321,7 @@ auto = "Kontrolovat nové verze"
 auto_desc = "Nejvýše jednou denně se zeptá GitHubu na číslo nejnovějšího vydání a dá vám vědět, když vyjde nová verze. GitHub vidí jen samotný požadavek (vaši IP adresu a verzi Windows Stats); neodesílají se žádná nastavení, naměřené hodnoty ani identifikátory."
 ask = "Má Windows Stats kontrolovat nové verze?\n\nNejvýše jednou denně se zeptá GitHubu na číslo nejnovějšího vydání a dá vám vědět, když je k dispozici nová verze; aktualizovat pak můžete v Nastavení > O programu. GitHub vidí jen samotný požadavek (vaši IP adresu a verzi Windows Stats). Neodesílají se žádná nastavení, naměřené hodnoty ani identifikátory.\n\nToto můžete kdykoli změnit v Nastavení > Soukromí."
 toast_title = "Je k dispozici Windows Stats {version}"
-toast_body = "Klikněte pro otevření Nastavení > O programu a aktualizaci."
+toast_body = "Windows Stats ji stáhne, ověří a restartuje se; vaše nastavení zůstane zachováno."
 
 [ai]
 desc = "Když běží místní model AI (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats si toho všimne a zaznamená, jak moc je počítač mezitím vytížený: nejvyšší hodnoty procesoru, grafiky, videopaměti, paměti a teplot. Relace se ukládají jen v tomto počítači; název modelu se zjišťuje z vlastní místní adresy programu (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Novinky ve Windows Stats {version}"
-body = "Upozornění teď uvádějí program, který za nimi stojí. Nová upozornění, vypnutá, dokud je nezapnete: mikrofon nebo kamera používané dlouho, program, jehož paměť stále roste, téměř plný disk. Klikněte a nastavte je."
+body = "Klidnější vzhled: jedna zvýrazňovací barva, popisky čitelné na pruhu, zátěž v názvech panelů a karty Nyní | Posledních 24 hodin. Oznámení říkají, co se stalo, a mají tlačítka, která ukazují, kam vedou."
 
 [stability]
 count = "Nečekané restarty za 30 dní: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "bez kódu zastavení"
 open = "Klikněte pro Sledování spolehlivosti"
 setting = "Nečekané restarty"
 setting_desc = "Jednou po každém restartu Windows bez řádného vypnutí (modrá obrazovka, výpadek napájení, zamrznutí) oznámení ukáže, kdy k tomu došlo a kolikrát za posledních 30 dní. Čte se z vlastního protokolu událostí Windows."
+card_blue_title = "Modrá obrazovka · {when}"
+card_blue_body = "Windows se zastavil s kódem {code}."
+card_restart_title = "Neočekávaný restart · {when}"
+card_restart_body = "Windows se restartoval bez řádného vypnutí: výpadek napájení, zamrznutí nebo tlačítko napájení."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Poslední výpadek"
 ongoing = "trvá"
 why_no_internet = "připojeno k síti, ale internet není dostupný"
 why_no_network = "žádné připojení k síti"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "SÍŤ"
+bat = "BAT"
+tmp = "TEPL"
+
+[toast]
+close = "Zavřít"
+details = "Podrobnosti"
+privacy = "Nastavení soukromí"
+storage = "Nastavení úložiště"
+network = "Panel Síť"
+reliability = "Sledování spolehlivosti"
+notifications = "Oznámení"
+ai = "Relace AI"
+update = "Aktualizace"

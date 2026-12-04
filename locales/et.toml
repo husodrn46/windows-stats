@@ -176,6 +176,8 @@ peak_down = "Suurim allalaadimine"
 peak_up = "Suurim üleslaadimine"
 peak_read = "Suurim lugemine"
 peak_write = "Suurim kirjutamine"
+used_shared = "Kasutusel (jagatud)"
+now = "Praegu"
 
 [about]
 version = "Versioon {v}"
@@ -186,6 +188,7 @@ based_on = "Põhineb programmil winstats, autor {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} h {m} min"
 minutes = "{m} min"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Protsessori koormus"
@@ -207,6 +210,8 @@ disk_free = "Vaba kettaruum"
 fired_disk = "Kettal {drive} on vaba ainult {free} (piir {limit})."
 offline = "Internetikatkestus"
 fired_offline = "Internetiühendus puudub juba {minutes} min: {why}."
+card_above = "Üle {limit} {seconds} s jooksul, praegu {value}."
+card_below = "Alla {limit}, praegu {value}."
 
 [settings]
 lhm_elevated = "Käivita abiprogramm administraatorina"
@@ -316,7 +321,7 @@ auto = "Otsi uusi versioone"
 auto_desc = "Küsib GitHubilt kõige rohkem kord päevas uusima väljalaske numbrit ja annab teada, kui uus versioon on ilmunud. GitHub näeb ainult päringut ennast (teie IP-aadressi ja Windows Stats versiooni); sätteid, näite ega identifikaatoreid ei saadeta."
 ask = "Kas Windows Stats peaks uusi versioone otsima?\n\nKõige rohkem kord päevas küsib see GitHubilt uusima väljalaske numbrit ja annab teada, kui uus versioon on saadaval; seejärel saate värskendada jaotises Sätted > Teave. GitHub näeb ainult päringut ennast (teie IP-aadressi ja Windows Stats versiooni). Sätteid, näite ega identifikaatoreid ei saadeta.\n\nSeda saate igal ajal muuta jaotises Sätted > Privaatsus."
 toast_title = "Windows Stats {version} on saadaval"
-toast_body = "Klõpsake, et avada Sätted > Teave ja värskendada."
+toast_body = "Windows Stats laadib selle alla, kontrollib ja taaskäivitub; sätted säilivad."
 
 [ai]
 desc = "Kui töötab kohalik tehisintellekti mudel (Ollama, llama.cpp, KoboldCpp, LocalAI), märkab Windows Stats seda ja märgib üles, kui palju arvuti samal ajal töötab: protsessori, graafikakaardi, videomälu ja mälu suurima kasutuse ning kõrgeimad temperatuurid. Seansse hoitakse ainult selles arvutis; mudeli nime küsitakse programmi enda kohalikult aadressilt (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Mis on uut: Windows Stats {version}"
-body = "Hoiatused nimetavad nüüd programmi, mis neid põhjustab. Uued hoiatused, mis on välja lülitatud, kuni need sisse lülitate: kaua kasutusel olev mikrofon või kaamera, programm, mille mälukasutus pidevalt kasvab, ja peaaegu täis ketas. Klõpsake nende seadistamiseks."
+body = "Rahulikum ilme: üks aktsentvärv, ribal loetavad sildid, koormus paneelide pealkirjades ning vahekaardid Praegu | Viimased 24 tundi. Kaardid ütlevad, mis juhtus, ja nende nupud näitavad, kuhu need viivad."
 
 [stability]
 count = "Ootamatuid taaskäivitusi 30 päeva jooksul: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "peatuskoodi pole"
 open = "Klõpsake töökindluse jälgija avamiseks"
 setting = "Ootamatud taaskäivitused"
 setting_desc = "Kui Windows on taaskäivitunud ilma korrektse sulgemiseta (sinine ekraan, toitekatkestus, hangumine), näitab teavitus ühe korra, millal see juhtus ja kui sageli see viimase 30 päeva jooksul juhtunud on. Andmed loetakse Windowsi enda sündmuselogist."
+card_blue_title = "Sinine ekraan · {when}"
+card_blue_body = "Windows peatus koodiga {code}."
+card_restart_title = "Ootamatu taaskäivitus · {when}"
+card_restart_body = "Windows taaskäivitus ilma sulgemiseta: voolukatkestus, hangumine või toitenupp."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Viimane katkestus"
 ongoing = "kestab"
 why_no_internet = "võrguga on ühendus olemas, kuid internet pole kättesaadav"
 why_no_network = "võrguühendus puudub"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "KETAS"
+net = "VÕRK"
+bat = "AKU"
+tmp = "TEMP"
+
+[toast]
+close = "Sulge"
+details = "Üksikasjad"
+privacy = "Privaatsussätted"
+storage = "Salvestusruumi sätted"
+network = "Võrgupaneel"
+reliability = "Töökindluse monitor"
+notifications = "Teavitused"
+ai = "Tehisintellekti seansid"
+update = "Värskenda"
