@@ -529,7 +529,7 @@ pub struct Mini(pub Kind);
 
 fn pct_text(v: Option<f32>) -> String {
     match v {
-        Some(v) => format!("{}%", (v * 100.0).round() as i32),
+        Some(v) => crate::util::format_pct(v),
         None => "--".into(),
     }
 }
@@ -724,7 +724,7 @@ impl Widget for BatteryWidget {
     fn draw(&self, c: &mut Canvas, x: i32, y: i32, t: &Theme, m: &MetricsData) {
         let Some(b) = m.battery else { return };
         let f = t.font(9.5, FW_NORMAL);
-        let text = format!("{}%", (b.level * 100.0).round() as i32);
+        let text = crate::util::format_pct(b.level);
         let (tw, th) = c.measure_text(&text, f);
         c.draw_text(&text, x, y + (t.inner_h - th) / 2, f, t.text);
         let bx = x + tw + t.s(3.0);

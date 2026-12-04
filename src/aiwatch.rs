@@ -476,7 +476,7 @@ fn loopback_get(port: u16, path: &str) -> Option<String> {
 /// "12 min · CPU up to 94% · GPU 78% · VRAM 6.1 GB · GPU 71 °C" in the UI language.
 pub fn summary(s: &Session) -> String {
     use crate::i18n::{t, tf};
-    let pct = |v: f32| format!("{}%", (v * 100.0).round() as i32);
+    let pct = crate::util::format_pct;
     // a short session in seconds, not "0 min"
     let duration = if s.seconds < 60 { tf("ai.seconds", &[("n", &s.seconds.to_string())]) } else { crate::util::format_duration(s.seconds.min(u32::MAX as u64) as u32) };
     let mut parts = vec![duration, tf("ai.peak_cpu", &[("v", &pct(s.peak_cpu))])];

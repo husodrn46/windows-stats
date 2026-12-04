@@ -76,6 +76,8 @@ pub struct MetricsData {
     pub mem_channels: Option<usize>,
     pub vram_used: u64,
     pub vram_budget: u64,
+    /// an integrated GPU: `vram_used` is the shared system memory it uses
+    pub vram_shared: bool,
     pub vram_total: u64,
     pub battery: Option<battery::Battery>,
     pub battery_detail: Option<battery::BatteryDetail>,
@@ -391,6 +393,7 @@ impl Metrics {
         self.gpu_dev.update();
         self.data.vram_used = self.gpu_dev.vram_used;
         self.data.vram_budget = self.gpu_dev.vram_budget;
+        self.data.vram_shared = self.gpu_dev.vram_shared;
     }
 
     fn update_details(&mut self) {
@@ -402,6 +405,7 @@ impl Metrics {
         self.gpu_dev.update();
         d.vram_used = self.gpu_dev.vram_used;
         d.vram_budget = self.gpu_dev.vram_budget;
+        d.vram_shared = self.gpu_dev.vram_shared;
         d.drives = drives::list();
         d.battery_detail = battery::detail();
         if let Some(p) = self.pdh.as_ref() {

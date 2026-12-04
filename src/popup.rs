@@ -1107,12 +1107,12 @@ impl Ui<'_> {
                 self.indent = box_w + self.t.s(4.0);
             }
             let value = match mode {
-                ProcMode::Cpu => format!("{:.1}%", p.cpu * 100.0),
+                ProcMode::Cpu => crate::util::format_pct1(p.cpu),
                 ProcMode::Mem => format_bytes(p.mem),
                 ProcMode::Io => format_bytes_rate(p.io),
                 // "12.3% · 340 MB"
-                ProcMode::Gpu if p.vram > 0 => format!("{:.1}% \u{00B7} {}", p.gpu * 100.0, format_bytes(p.vram)),
-                ProcMode::Gpu => format!("{:.1}%", p.gpu * 100.0),
+                ProcMode::Gpu if p.vram > 0 => format!("{} \u{00B7} {}", crate::util::format_pct1(p.gpu), format_bytes(p.vram)),
+                ProcMode::Gpu => crate::util::format_pct1(p.gpu),
             };
             // a 32-bit process on 64-bit Windows is marked; local only (agents do not report it)
             let tag = if local && self.icons.is_32bit(p.pid) { Some(t("popup.bits32")) } else { None };
@@ -1196,7 +1196,7 @@ fn day_chart2(ui: &mut Ui, m: &MetricsData, a: fn(&crate::history::Minute) -> f3
 }
 
 fn pct(v: f32) -> String {
-    format!("{}%", (v * 100.0).round() as i32)
+    crate::util::format_pct(v)
 }
 
 // ---------------------------------------------------------------- modules
@@ -1204,7 +1204,7 @@ fn pct(v: f32) -> String {
 /// "3.9 GHz" or "800 MHz".
 fn clock_text(mhz: u32) -> String {
     if mhz >= 1000 {
-        format!("{:.1} GHz", mhz as f64 / 1000.0)
+        format!("{} GHz", crate::util::format_decimal(mhz as f64 / 1000.0, 1))
     } else {
         format!("{mhz} MHz")
     }
@@ -1362,7 +1362,8 @@ fn draw_gpu(ui: &mut Ui, m: &MetricsData) {
     if m.vram_budget > 0 {
         let frac = m.vram_used as f32 / m.vram_budget as f32;
         ui.section(&t("popup.video_memory"));
-        ui.bar_row(&t("popup.used"), frac, &format_bytes(m.vram_used), ui.t.accent);
+        let used = if m.vram_shared { t("popup.used_shared") } else { t("popup.used") };
+        ui.bar_row(&used, frac, &format_bytes(m.vram_used), ui.t.accent);
         ui.row(&t("popup.budget"), &format_bytes(m.vram_budget));
     }
     if m.vram_total > 0 {
@@ -1410,7 +1411,7 @@ fn draw_net(ui: &mut Ui, m: &MetricsData) {
     ui.clickable(start, Action::ToggleNetSeries(false));
     if !m.net_ping_host.is_empty() {
         // ICMP probe to the configured host while the popup is open
-        let ms = |v: Option<f32>| v.map(|v| format!("{v:.1} ms")).unwrap_or_else(|| t("popup.na"));
+        let ms = |v: Option<f32>| v.map(|v| format!("{} ms", crate::util::format_decimal(v as f64, 1))).unwrap_or_else(|| t("popup.na"));
         ui.section(&tf("popup.ping", &[("host", &m.net_ping_host)]));
         ui.row(&t("popup.latency"), &ms(m.net_latency));
         ui.row(&t("popup.jitter"), &ms(m.net_jitter));
@@ -1457,6 +1458,11 @@ fn draw_net(ui: &mut Ui, m: &MetricsData) {
             ui.row_lv(&name, &value, lc, if i.up { vc } else { ui.on_off(ui.t.dim, i.enabled) });
             // one line each: IPv4 addresses (every one copies on click), MAC (copies), link speed
             let dc = ui.on_off(ui.t.dim, i.enabled);
+            if !i.up {
+                // a disconnected adapter: its link-local address and MAC say nothing useful
+                ui.clickable(start, Action::ToggleNet(i.alias.clone()));
+                continue;
+            }
             if !i.ssid.is_empty() {
                 // Wi-Fi: the network joined
                 ui.info_row(&[(i.ssid.clone(), None)], "", dc);
@@ -1583,10 +1589,10 @@ fn draw_battery(ui: &mut Ui, m: &MetricsData) {
     if let Some(d) = m.battery_detail {
         ui.section(&t("popup.details"));
         if d.rate_mw != 0 {
-            ui.row(&t("popup.power"), &format!("{:.1} W", d.rate_mw.abs() as f32 / 1000.0));
+            ui.row(&t("popup.power"), &format!("{} W", crate::util::format_decimal(d.rate_mw.abs() as f64 / 1000.0, 1)));
         }
         if d.max_mwh > 0 {
-            ui.row(&t("popup.capacity"), &format!("{:.1} / {:.1} Wh", d.remaining_mwh as f32 / 1000.0, d.max_mwh as f32 / 1000.0));
+            ui.row(&t("popup.capacity"), &format!("{} / {} Wh", crate::util::format_decimal(d.remaining_mwh as f64 / 1000.0, 1), crate::util::format_decimal(d.max_mwh as f64 / 1000.0, 1)));
         }
     }
 }
@@ -1601,7 +1607,7 @@ fn sensor_value(kind: &str, v: f32) -> Option<String> {
         "Power" => format!("{} W", crate::util::format_decimal(v as f64, 1)),
         "Clock" => format!("{v:.0} MHz"),
         "Current" => format!("{} A", crate::util::format_decimal(v as f64, 2)),
-        "Control" => format!("{v:.0}%"),
+        "Control" => crate::i18n::percent(&format!("{v:.0}")),
         _ => return None,
     })
 }

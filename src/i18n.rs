@@ -158,6 +158,13 @@ pub fn t(key: &str) -> String {
     key.to_string()
 }
 
+/// A percentage in the UI language: "74%", in Turkish "%74". `n` is the number already formatted.
+pub fn percent(n: &str) -> String {
+    // "74%" when no locale is loaded (tests, a broken file)
+    let pattern = t("units.percent");
+    if pattern.contains("{n}") { pattern.replace("{n}", n) } else { format!("{n}%") }
+}
+
 /// `t(key)` with `{name}` placeholders replaced.
 pub fn tf(key: &str, args: &[(&str, &str)]) -> String {
     let mut s = t(key);
