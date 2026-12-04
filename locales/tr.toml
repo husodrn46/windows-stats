@@ -347,7 +347,7 @@ seconds = "{n} sn"
 
 [news]
 title = "Windows Stats {version} ile gelenler"
-body = "Uyarılar artık sebep olan programın adını yazıyor. Yeni uyarılar (siz açana kadar kapalı): mikrofon ya da kamera uzun süredir açık, belleği sürekli büyüyen program, dolmak üzere olan disk."
+body = "Daha sakin bir görünüm: tek vurgu rengi, şeritte okunur başlıklar, panel başlıklarında anlık yük ve Şimdi | Son 24 saat sekmeleri. Kartlar ne olduğunu söylüyor, düğmeleri nereye götürdüğünü yazıyor."
 
 [stability]
 count = "Son 30 günde {n}. kez."

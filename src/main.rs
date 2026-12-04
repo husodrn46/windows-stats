@@ -911,7 +911,10 @@ impl App {
             }
             return;
         }
-        self.toast_page = Some(settings::PAGE_ALERTS);
+        // the 0.2.0 news is about the look: nothing to open, no buttons
+        self.toast_page = None;
+        self.toast_panel = None;
+        self.toast_uri = None;
         self.show_card(&i18n::tf("news.title", &[("version", about::VERSION)]), &t("news.body"), toast::Tone::Info);
     }
 
