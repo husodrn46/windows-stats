@@ -176,6 +176,8 @@ peak_down = "Unduh tertinggi"
 peak_up = "Unggah tertinggi"
 peak_read = "Baca tertinggi"
 peak_write = "Tulis tertinggi"
+used_shared = "Terpakai (bersama)"
+now = "Sekarang"
 
 [about]
 based_on = "Berdasarkan winstats oleh {author} (MIT)"
@@ -186,6 +188,7 @@ license = "Lisensi MIT"
 per_second = "/s"
 hours_minutes = "{h} jam {m} mnt"
 minutes = "{m} mnt"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Beban CPU"
@@ -207,6 +210,8 @@ disk_free = "Ruang disk kosong"
 fired_disk = "Ruang kosong di {drive} hanya tersisa {free} (batas {limit})."
 offline = "Gangguan internet"
 fired_offline = "Tidak ada internet selama {minutes} menit: {why}."
+card_above = "Di atas {limit} selama {seconds} dtk, sekarang {value}."
+card_below = "Di bawah {limit}, sekarang {value}."
 
 [settings]
 lhm_elevated = "Jalankan proses pembantu sebagai administrator"
@@ -316,7 +321,7 @@ auto = "Periksa versi baru"
 auto_desc = "Paling banyak sekali sehari, meminta nomor rilis terbaru dari GitHub dan memberi tahu Anda jika versi baru keluar. GitHub hanya melihat permintaan itu sendiri (alamat IP Anda dan versi Windows Stats); tidak ada pengaturan, hasil pengukuran, atau pengenal yang dikirim."
 ask = "Izinkan Windows Stats memeriksa versi baru?\n\nPaling banyak sekali sehari, aplikasi ini meminta nomor rilis terbaru dari GitHub dan memberi tahu Anda jika versi baru tersedia; Anda kemudian dapat memperbarui dari Pengaturan > Tentang. GitHub hanya melihat permintaan itu sendiri (alamat IP Anda dan versi Windows Stats). Tidak ada pengaturan, hasil pengukuran, atau pengenal yang dikirim.\n\nAnda dapat mengubahnya kapan saja di Pengaturan > Privasi."
 toast_title = "Windows Stats {version} tersedia"
-toast_body = "Klik untuk membuka Pengaturan > Tentang dan memperbarui."
+toast_body = "Windows Stats mengunduh, memeriksa, lalu memulai ulang; pengaturan Anda tetap tersimpan."
 
 [ai]
 desc = "Saat model AI lokal berjalan (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats mendeteksinya dan mencatat seberapa keras komputer bekerja selama itu: CPU, GPU, memori video, memori, dan suhu tertinggi. Sesi hanya disimpan di komputer ini; nama model ditanyakan ke alamat lokal program itu sendiri (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} dtk"
 
 [news]
 title = "Yang baru di Windows Stats {version}"
-body = "Peringatan kini menyebutkan program penyebabnya. Peringatan baru, nonaktif sampai Anda mengaktifkannya: mikrofon atau kamera yang lama digunakan, program yang memorinya terus bertambah, disk yang hampir penuh. Klik untuk mengaturnya."
+body = "Tampilan yang lebih tenang: satu warna aksen, label yang mudah dibaca di bilah, beban di judul panel, dan tab Sekarang | 24 jam terakhir. Kartu menjelaskan apa yang terjadi dan memiliki tombol yang menunjukkan ke mana tombol itu mengarah."
 
 [stability]
 count = "Mulai ulang tak terduga dalam 30 hari: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "tanpa kode stop"
 open = "Klik untuk membuka Pemantau Keandalan"
 setting = "Mulai ulang tak terduga"
 setting_desc = "Setelah Windows dimulai ulang tanpa dimatikan dengan benar (layar biru, daya terputus, macet), pemberitahuan muncul sekali untuk menyebutkan kapan hal itu terjadi dan seberapa sering dalam 30 hari terakhir. Dibaca dari log peristiwa milik Windows sendiri."
+card_blue_title = "Layar biru · {when}"
+card_blue_body = "Windows berhenti dengan {code}."
+card_restart_title = "Mulai ulang tak terduga · {when}"
+card_restart_body = "Windows dimulai ulang tanpa dimatikan: listrik padam, komputer hang, atau tombol daya."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Gangguan terakhir"
 ongoing = "masih berlangsung"
 why_no_internet = "terhubung ke jaringan, tetapi internet tidak dapat dijangkau"
 why_no_network = "tidak ada koneksi jaringan"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "JAR"
+bat = "BAT"
+tmp = "SUHU"
+
+[toast]
+close = "Tutup"
+details = "Detail"
+privacy = "Pengaturan privasi"
+storage = "Pengaturan penyimpanan"
+network = "Panel jaringan"
+reliability = "Monitor Keandalan"
+notifications = "Pemberitahuan"
+ai = "Sesi AI"
+update = "Perbarui"

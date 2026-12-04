@@ -176,6 +176,8 @@ peak_down = "Descarga máxima"
 peak_up = "Subida máxima"
 peak_read = "Lectura máxima"
 peak_write = "Escritura máxima"
+used_shared = "Usada (compartida)"
+now = "Ahora"
 
 [about]
 version = "Versión {v}"
@@ -186,6 +188,7 @@ based_on = "Basado en winstats de {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} h {m} min"
 minutes = "{m} min"
+percent = "{n} %"
 
 [alerts]
 cpu_load = "Carga del procesador"
@@ -207,6 +210,8 @@ disk_free = "Espacio libre en disco"
 fired_disk = "Solo quedan {free} libres en {drive} (límite {limit})."
 offline = "Corte de Internet"
 fired_offline = "Sin Internet desde hace {minutes} min: {why}."
+card_above = "Por encima de {limit} durante {seconds} s, ahora {value}."
+card_below = "Por debajo de {limit}, ahora {value}."
 
 [settings]
 lhm_elevated = "Ejecutar el proceso auxiliar como administrador"
@@ -316,7 +321,7 @@ auto = "Buscar nuevas versiones"
 auto_desc = "Como máximo una vez al día, consulta a GitHub el número de la última versión y te avisa cuando sale una nueva. GitHub solo ve la propia solicitud (tu dirección IP y la versión de Windows Stats); no se envía ninguna configuración, lectura ni identificador."
 ask = "¿Quieres que Windows Stats busque nuevas versiones?\n\nComo máximo una vez al día consulta a GitHub el número de la última versión y te avisa cuando hay una nueva disponible; después puedes actualizar desde Configuración > Acerca de. GitHub solo ve la propia solicitud (tu dirección IP y la versión de Windows Stats). No se envía ninguna configuración, lectura ni identificador.\n\nPuedes cambiarlo en cualquier momento en Configuración > Privacidad."
 toast_title = "Windows Stats {version} está disponible"
-toast_body = "Haz clic para abrir Configuración > Acerca de y actualizar."
+toast_body = "Windows Stats la descarga, la comprueba y se reinicia; tu configuración se conserva."
 
 [ai]
 desc = "Cuando se ejecuta un modelo de IA local (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats lo detecta y anota cuánto trabaja el equipo mientras tanto: los máximos de procesador, tarjeta gráfica, memoria de vídeo, memoria y temperaturas. Las sesiones se guardan solo en este equipo; el nombre del modelo se consulta en la propia dirección local del programa (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Novedades de Windows Stats {version}"
-body = "Los avisos ahora indican el programa que los provoca. Nuevos avisos, desactivados hasta que los actives: micrófono o cámara en uso durante mucho tiempo, un programa cuya memoria no deja de crecer y un disco casi lleno. Haz clic para configurarlos."
+body = "Un aspecto más sereno: un solo color de énfasis, etiquetas legibles en la barra, la carga en los títulos de los paneles y pestañas Ahora | Últimas 24 horas. Las tarjetas dicen qué ha pasado y tienen botones que indican adónde llevan."
 
 [stability]
 count = "Reinicios inesperados en 30 días: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "sin código de detención"
 open = "Haz clic para abrir el Monitor de confiabilidad"
 setting = "Reinicios inesperados"
 setting_desc = "Cuando Windows se reinicia sin haberse apagado correctamente (una pantalla azul, un corte de corriente, un bloqueo), una notificación indica una sola vez cuándo ocurrió y cuántas veces en los últimos 30 días. Se lee del propio registro de eventos de Windows."
+card_blue_title = "Pantalla azul · {when}"
+card_blue_body = "Windows se detuvo con {code}."
+card_restart_title = "Reinicio inesperado · {when}"
+card_restart_body = "Windows se reinició sin apagarse: un corte de corriente, un bloqueo o el botón de encendido."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Último corte"
 ongoing = "en curso"
 why_no_internet = "conectado a la red, pero no se puede acceder a Internet"
 why_no_network = "sin conexión de red"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISCO"
+net = "RED"
+bat = "BAT"
+tmp = "TEMP"
+
+[toast]
+close = "Cerrar"
+details = "Detalles"
+privacy = "Configuración de privacidad"
+storage = "Configuración de almacenamiento"
+network = "Panel de red"
+reliability = "Monitor de confiabilidad"
+notifications = "Notificaciones"
+ai = "Sesiones de IA"
+update = "Actualizar"

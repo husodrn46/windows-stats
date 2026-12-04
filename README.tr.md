@@ -9,7 +9,7 @@ uygulaması. macOS'taki [Stats](https://github.com/exelban/stats) uygulamasında
 [winstats](https://github.com/mgvs/winstats) (Oleksandr Zhabotynskyi, MIT) temel alınarak
 geliştirilmiştir.
 
-<p align="center"><img src="docs/images/windows-stats.png" width="372" alt="Görev çubuğunda Windows Stats: canlı CPU, RAM, GPU, ağ ve disk göstergeleri ve tıklayınca açılan CPU ayrıntı paneli"></p>
+<p align="center"><img src="docs/images/windows-stats.png" width="425" alt="Görev çubuğunda Windows Stats: canlı CPU, RAM, GPU, ağ ve disk göstergeleri ve tıklayınca açılan CPU ayrıntı paneli"></p>
 
 - **Görev çubuğunun içinde** çalışan şerit: CPU (çekirdek başına çubuklar, P/E çekirdek ayrımı,
   geçmiş grafiği), GPU, RAM, disk, ağ, pil ve sıcaklık widget'ları; CPU, RAM ve GPU için halka
@@ -23,18 +23,18 @@ geliştirilmiştir.
   Windows ile başlatma, eşik bildirimleri, sensörler, gizlilik.
 - **Bildirimler**: örneğin "İşlemci kullanımı 60 sn boyunca %90 üzerinde kalırsa uyar".
   Ölçülemeyen değerler hiçbir zaman bildirim üretmez. İşlemci ve bellek uyarıları en çok kullanan
-  programın adını yazar; karta tıklayınca ilgili panel açılır, program oradan kapatılabilir. İsteğe
+  programın adını yazar; karttaki düğme ilgili paneli açar, program oradan kapatılabilir. İsteğe
   bağlı kurallar, bir program mikrofonu ya da kamerayı belirlediğiniz süreden uzun kullanırsa ve bir
   programın belleği saatler boyunca sürekli büyürse (sonunda bilgisayarı kilitleyen yavaş sızıntı) ve
-  yerel bir sürücü dolmak üzereyse (Google Drive gibi bulut sürücüleri sayılmaz) uyarır. Yeni kurallar
-  getiren bir güncellemeden sonra bunu bir kez bir kartla söyler; tıklayınca Ayarlar > Bildirimler açılır.
+  yerel bir sürücü dolmak üzereyse (Google Drive gibi bulut sürücüleri sayılmaz) uyarır. Yenilik
+  getiren bir güncellemeden sonra bunu bir kez bir kartla söyler.
 - **Beklenmedik yeniden başlatmalar**: Windows düzgün kapanmadan yeniden başladığında (mavi ekran,
   elektrik kesintisi, donma) bir kart ne zaman olduğunu, mavi ekranın durdurma kodunu ve son 30 günde
-  kaç kez olduğunu söyler. Kayıt İşlemci panelinde durur; tıklayınca Windows Güvenilirlik İzleyicisi
-  açılır. Windows'un kendi olay günlüğünden okunur; varsayılan olarak açık, Ayarlar > Bildirimler'den kapatılır.
+  kaç kez olduğunu söyler; düğmesi Windows Güvenilirlik İzleyicisi'ni açar. Kayıt İşlemci panelinde
+  durur. Windows'un kendi olay günlüğünden okunur; varsayılan olarak açık, Ayarlar > Bildirimler'den kapatılır.
 - **Son 24 saat**: dakikada bir işlemci, bellek, ekran kartı, ağ ve disk ortalamaları (ve en yüksek
-  sıcaklıklar) ayarların yanındaki günlük bir CSV dosyasına yazılır, 7 gün tutulur; paneller son 24 saati ve
-  en yüksek değeri saatiyle gösterir. Ayarlar > Gizlilik'ten kapatılır, klasör oradan açılır.
+  sıcaklıklar) ayarların yanındaki günlük bir CSV dosyasına yazılır, 7 gün tutulur; paneller şimdi ile son
+  24 saat arasında geçiş yapar, en yüksek değeri saatiyle gösterir. Ayarlar > Gizlilik'ten kapatılır, klasör oradan açılır.
 - **İnternet kesintileri**: ağ paneli internete şu an çıkılıp çıkılamadığını ve bugünün ve son haftanın
   kesintilerini gösterir; bilgi Windows'un kendi bağlantı denetiminden gelir (Windows Stats bunun için hiçbir
   şey göndermez). İsteğe bağlı bir kural, internet belirlediğiniz süreden uzun yoksa uyarır.

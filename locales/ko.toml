@@ -176,6 +176,8 @@ peak_down = "최고 다운로드"
 peak_up = "최고 업로드"
 peak_read = "최고 읽기"
 peak_write = "최고 쓰기"
+used_shared = "사용 중(공유)"
+now = "현재"
 
 [about]
 based_on = "{author}의 winstats 기반(MIT)"
@@ -186,6 +188,7 @@ license = "MIT 라이선스"
 per_second = "/s"
 hours_minutes = "{h}시간 {m}분"
 minutes = "{m}분"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "CPU 부하"
@@ -207,6 +210,8 @@ disk_free = "디스크 여유 공간"
 fired_disk = "{drive}에 남은 여유 공간이 {free}뿐입니다(한도 {limit})."
 offline = "인터넷 끊김"
 fired_offline = "{minutes}분째 인터넷에 연결할 수 없습니다: {why}."
+card_above = "{limit} 초과 상태가 {seconds}초 동안 지속됨, 현재 {value}."
+card_below = "{limit} 미만, 현재 {value}."
 
 [settings]
 lhm_elevated = "관리자 권한으로 도우미 실행"
@@ -316,7 +321,7 @@ auto = "새 버전 확인"
 auto_desc = "하루에 한 번 이하로 GitHub에 최신 릴리스 번호를 확인하고 새 버전이 나오면 알려 줍니다. GitHub에는 요청 자체(IP 주소와 Windows Stats 버전)만 보이며, 설정, 측정값 또는 식별자는 전송되지 않습니다."
 ask = "Windows Stats에서 새 버전을 확인하시겠습니까?\n\n하루에 한 번 이하로 GitHub에 최신 릴리스 번호를 확인하고 새 버전을 사용할 수 있으면 알려 줍니다. 그러면 설정 > 정보에서 업데이트할 수 있습니다. GitHub에는 요청 자체(IP 주소와 Windows Stats 버전)만 보입니다. 설정, 측정값 또는 식별자는 전송되지 않습니다.\n\n이 설정은 언제든지 설정 > 개인 정보에서 변경할 수 있습니다."
 toast_title = "Windows Stats {version}을(를) 사용할 수 있습니다"
-toast_body = "클릭하여 설정 > 정보를 열고 업데이트하세요."
+toast_body = "Windows Stats가 다운로드하고 확인한 뒤 다시 시작합니다. 설정은 그대로 유지됩니다."
 
 [ai]
 desc = "로컬 AI 모델(Ollama, llama.cpp, KoboldCpp, LocalAI)이 실행되면 Windows Stats가 이를 감지하고 그동안 컴퓨터가 얼마나 바쁘게 일했는지, 즉 CPU, GPU, 비디오 메모리, 메모리 사용량과 온도의 최고값을 기록합니다. 세션은 이 컴퓨터에만 보관되며, 모델 이름은 해당 프로그램 자체의 로컬 주소(127.0.0.1)에 요청하여 가져옵니다."
@@ -343,7 +348,7 @@ seconds = "{n}초"
 
 [news]
 title = "Windows Stats {version}의 새로운 기능"
-body = "이제 경고에 원인이 된 프로그램 이름이 표시됩니다. 직접 켜기 전까지 꺼져 있는 새 경고: 마이크나 카메라를 오래 사용하는 경우, 메모리 사용량이 계속 늘어나는 프로그램, 거의 가득 찬 디스크. 클릭하여 설정하세요."
+body = "더 차분해진 모습: 하나의 강조 색, 막대에서 읽기 쉬운 이름표, 패널 제목에 표시되는 부하, 현재 | 최근 24시간 탭. 카드는 무슨 일이 있었는지 알려 주고, 어디로 이동하는지 알려 주는 버튼이 있습니다."
 
 [stability]
 count = "최근 30일 동안 예기치 않은 다시 시작: {n}회."
@@ -355,6 +360,10 @@ no_stop_short = "중지 코드 없음"
 open = "안정성 모니터를 열려면 클릭"
 setting = "예기치 않은 다시 시작"
 setting_desc = "Windows가 정상적으로 종료되지 않고 다시 시작되면(블루스크린, 전원 끊김, 멈춤) 언제 발생했는지와 최근 30일 동안 몇 번 발생했는지 알림으로 한 번 알려 줍니다. Windows 자체 이벤트 로그에서 읽어 옵니다."
+card_blue_title = "블루 스크린 · {when}"
+card_blue_body = "Windows가 {code} 오류로 중단되었습니다."
+card_restart_title = "예기치 않은 다시 시작 · {when}"
+card_restart_body = "Windows가 종료 과정 없이 다시 시작되었습니다. 전원 끊김, 멈춤 또는 전원 단추 때문일 수 있습니다."
 
 [online]
 section = "인터넷"
@@ -370,3 +379,23 @@ last = "마지막 끊김"
 ongoing = "계속 중"
 why_no_internet = "네트워크에 연결되어 있지만 인터넷에 연결할 수 없음"
 why_no_network = "네트워크 연결 없음"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "디스크"
+net = "NET"
+bat = "배터리"
+tmp = "온도"
+
+[toast]
+close = "닫기"
+details = "세부 정보"
+privacy = "개인 정보 설정"
+storage = "저장소 설정"
+network = "네트워크 패널"
+reliability = "안정성 모니터"
+notifications = "알림"
+ai = "AI 세션"
+update = "업데이트"

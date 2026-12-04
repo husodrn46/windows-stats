@@ -176,6 +176,8 @@ peak_down = "最高下載"
 peak_up = "最高上傳"
 peak_read = "最高讀取"
 peak_write = "最高寫入"
+used_shared = "已用（共用）"
+now = "目前"
 
 [about]
 version = "版本 {v}"
@@ -186,6 +188,7 @@ based_on = "以 {author} 的 winstats 為基礎（MIT）"
 per_second = "/s"
 hours_minutes = "{h} 小時 {m} 分鐘"
 minutes = "{m} 分鐘"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "處理器負載"
@@ -207,6 +210,8 @@ disk_free = "磁碟可用空間"
 fired_disk = "{drive} 僅剩 {free} 可用空間（臨界值 {limit}）。"
 offline = "網際網路中斷"
 fired_offline = "已有 {minutes} 分鐘無法連線到網際網路：{why}。"
+card_above = "超過 {limit} 已持續 {seconds} 秒，目前為 {value}。"
+card_below = "低於 {limit}，目前為 {value}。"
 
 [settings]
 lhm_elevated = "以系統管理員身分執行輔助程式"
@@ -316,7 +321,7 @@ auto = "檢查新版本"
 auto_desc = "每天最多一次向 GitHub 查詢最新版本號碼，並在有新版本推出時通知您。GitHub 只會看到要求本身（您的 IP 位址和 Windows Stats 版本）；不會傳送任何設定、讀數或識別碼。"
 ask = "要讓 Windows Stats 檢查新版本嗎？\n\n它每天最多一次向 GitHub 查詢最新版本號碼，並在有新版本可用時通知您；之後您可以在「設定 > 關於」中更新。GitHub 只會看到要求本身（您的 IP 位址和 Windows Stats 版本）。不會傳送任何設定、讀數或識別碼。\n\n您可以隨時在「設定 > 隱私權」中變更此選項。"
 toast_title = "Windows Stats {version} 現已推出"
-toast_body = "按一下以開啟「設定 > 關於」並進行更新。"
+toast_body = "Windows Stats 會下載、驗證並重新啟動；您的設定會保留。"
 
 [ai]
 desc = "當本機 AI 模型（Ollama、llama.cpp、KoboldCpp、LocalAI）執行時，Windows Stats 會偵測到它，並記錄這段期間電腦的負載情況：處理器、顯示卡、顯示記憶體、記憶體的最高值以及最高溫度。工作階段只會保存在這台電腦上；模型名稱是向該程式自己的本機位址（127.0.0.1）查詢取得的。"
@@ -343,7 +348,7 @@ seconds = "{n} 秒"
 
 [news]
 title = "Windows Stats {version} 新功能"
-body = "警告現在會顯示引發警告的程式名稱。新增的警告（在您開啟之前均為關閉）：麥克風或相機長時間被使用、記憶體持續增加的程式、幾乎已滿的磁碟。按一下即可設定。"
+body = "更清爽的外觀：單一強調色、工作列橫條上清晰易讀的標籤、面板標題中的負載，以及「目前 | 過去 24 小時」索引標籤。通知卡片會說明發生了什麼事，並附有標明去向的按鈕。"
 
 [stability]
 count = "30 天內意外重新啟動次數：{n}。"
@@ -355,6 +360,10 @@ no_stop_short = "無停止代碼"
 open = "按一下以開啟可靠性監視器"
 setting = "意外重新啟動"
 setting_desc = "Windows 未正常關機而重新啟動後（藍色畫面、電源中斷、當機），會顯示一次通知，說明發生時間以及過去 30 天內發生的次數。資料讀取自 Windows 本身的事件記錄檔。"
+card_blue_title = "藍色畫面 · {when}"
+card_blue_body = "Windows 已停止，停止代碼：{code}。"
+card_restart_title = "非預期的重新啟動 · {when}"
+card_restart_body = "Windows 未經關機就重新啟動了：可能是斷電、當機或按下了電源按鈕。"
 
 [online]
 section = "網際網路"
@@ -370,3 +379,23 @@ last = "最近一次中斷"
 ongoing = "持續中"
 why_no_internet = "已連線到網路，但無法連上網際網路"
 why_no_network = "沒有網路連線"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "磁碟"
+net = "網路"
+bat = "電池"
+tmp = "溫度"
+
+[toast]
+close = "關閉"
+details = "詳細資料"
+privacy = "隱私權設定"
+storage = "儲存空間設定"
+network = "網路面板"
+reliability = "可靠性監控程式"
+notifications = "通知"
+ai = "AI 工作階段"
+update = "更新"

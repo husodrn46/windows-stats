@@ -6,7 +6,7 @@ A lightweight, privacy-friendly system monitor that lives in the Windows 10 / 11
 Inspired by [Stats](https://github.com/exelban/stats) for macOS and built on
 [winstats](https://github.com/mgvs/winstats) by Oleksandr Zhabotynskyi (MIT).
 
-<p align="center"><img src="docs/images/windows-stats.png" width="372" alt="Windows Stats in the taskbar: live CPU, RAM, GPU, network and disk widgets, and the CPU detail panel that opens on click"></p>
+<p align="center"><img src="docs/images/windows-stats.png" width="425" alt="Windows Stats in the taskbar: live CPU, RAM, GPU, network and disk widgets, and the CPU detail panel that opens on click"></p>
 
 - **A strip inside the taskbar**: CPU (a bar per core, P-core / E-core split, history chart), GPU,
   RAM, disk, network, battery and temperature widgets, and ring gauges for CPU, RAM and GPU. When Windows does not allow embedding, the
@@ -19,18 +19,18 @@ Inspired by [Stats](https://github.com/exelban/stats) for macOS and built on
   start with Windows, threshold notifications, sensors, privacy.
 - **Notifications**, e.g. "warn when CPU usage stays above 90% for 60 seconds". Values
   the device cannot measure never raise a notification. A CPU or memory warning names the
-  program using the most, and a click opens the matching panel, where it can be ended. Optional
+  program using the most, and the card's button opens the matching panel, where it can be ended. Optional
   rules warn when one program has been using the microphone or the camera for longer than you set,
   when one program's memory keeps growing for hours (a slow leak that ends in a crawling PC), and
   when a local drive is almost full (cloud drives such as Google Drive are left out). After an
-  update that brings new rules, a card says so once; a click opens Settings > Notifications.
+  update with something new, a card says so once.
 - **Unexpected restarts**: after Windows restarted without shutting down cleanly (a blue screen,
   a power loss, a freeze), a card says when it happened, the stop code of a blue screen and how
-  often it happened in the last 30 days. The CPU panel keeps the record; a click opens Windows
-  Reliability Monitor. Read from Windows' own event log, on by default, off in Settings > Notifications.
+  often it happened in the last 30 days; its button opens Windows Reliability Monitor. The CPU panel
+  keeps the record. Read from Windows' own event log, on by default, off in Settings > Notifications.
 - **The last 24 hours**: once a minute the averages of CPU, memory, GPU, network and disk (and the
   highest temperatures) go into a CSV file per day next to the settings, kept for 7 days; the panels
-  show the last 24 hours and the peak with its time. Settings > Privacy switches it off and opens the folder.
+  switch between now and the last 24 hours, with the peak and its time. Settings > Privacy switches it off and opens the folder.
 - **Internet outages**: the network panel shows whether the internet is reachable now and the
   outages of today and the last week, from Windows' own connectivity check (Windows Stats sends
   nothing for it); an optional rule warns when the internet has been gone for longer than you set.

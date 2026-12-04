@@ -176,6 +176,8 @@ peak_down = "Descărcare maximă"
 peak_up = "Încărcare maximă"
 peak_read = "Citire maximă"
 peak_write = "Scriere maximă"
+used_shared = "Folosită (partajată)"
+now = "Acum"
 
 [about]
 version = "Versiunea {v}"
@@ -186,6 +188,7 @@ based_on = "Bazat pe winstats de {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} h {m} min"
 minutes = "{m} min"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Încărcarea procesorului"
@@ -207,6 +210,8 @@ disk_free = "Spațiu liber pe disc"
 fired_disk = "Spațiu liber rămas pe {drive}: doar {free} (limită {limit})."
 offline = "Întrerupere internet"
 fired_offline = "Fără internet de {minutes} min: {why}."
+card_above = "Peste {limit} timp de {seconds} s, acum {value}."
+card_below = "Sub {limit}, acum {value}."
 
 [settings]
 lhm_elevated = "Rulează procesul auxiliar ca administrator"
@@ -316,7 +321,7 @@ auto = "Caută versiuni noi"
 auto_desc = "Cel mult o dată pe zi, întreabă GitHub care este numărul celei mai recente versiuni și te anunță când apare o versiune nouă. GitHub vede doar cererea în sine (adresa ta IP și versiunea Windows Stats); nu se trimit setări, citiri sau identificatori."
 ask = "Vrei ca Windows Stats să caute versiuni noi?\n\nCel mult o dată pe zi întreabă GitHub care este numărul celei mai recente versiuni și te anunță când este disponibilă o versiune nouă; apoi poți actualiza din Setări > Despre. GitHub vede doar cererea în sine (adresa ta IP și versiunea Windows Stats). Nu se trimit setări, citiri sau identificatori.\n\nPoți schimba oricând acest lucru în Setări > Confidențialitate."
 toast_title = "Windows Stats {version} este disponibil"
-toast_body = "Fă clic pentru a deschide Setări > Despre și a actualiza."
+toast_body = "Windows Stats o descarcă, o verifică și repornește; setările se păstrează."
 
 [ai]
 desc = "Când rulează un model de IA local (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats îl observă și notează cât de mult lucrează computerul între timp: valorile maxime pentru procesor, placa video, memoria video, memorie și temperaturi. Sesiunile sunt păstrate doar pe acest computer; numele modelului este cerut de la adresa locală proprie a programului (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Noutăți în Windows Stats {version}"
-body = "Avertismentele numesc acum programul care le provoacă. Avertismente noi, dezactivate până le activezi: microfonul sau camera în uz mult timp, un program a cărui memorie tot crește, un disc aproape plin. Fă clic pentru a le configura."
+body = "Un aspect mai calm: o singură culoare de accent, etichete lizibile pe bară, încărcarea în titlurile panourilor și file Acum | Ultimele 24 de ore. Cardurile spun ce s-a întâmplat și au butoane care arată unde duc."
 
 [stability]
 count = "Reporniri neașteptate în 30 de zile: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "fără cod de oprire"
 open = "Fă clic pentru Monitorul de fiabilitate"
 setting = "Reporniri neașteptate"
 setting_desc = "O dată după ce Windows a repornit fără o închidere corectă (un ecran albastru, o pană de curent, un blocaj), o notificare arată când s-a întâmplat și de câte ori în ultimele 30 de zile. Datele sunt citite din jurnalul de evenimente al Windows."
+card_blue_title = "Ecran albastru · {when}"
+card_blue_body = "Windows s-a oprit cu {code}."
+card_restart_title = "Repornire neașteptată · {when}"
+card_restart_body = "Windows a repornit fără o oprire normală: o pană de curent, o blocare sau butonul de pornire."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Ultima întrerupere"
 ongoing = "în curs"
 why_no_internet = "conectat la rețea, dar internetul nu poate fi accesat"
 why_no_network = "nicio conexiune la rețea"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISC"
+net = "REȚ"
+bat = "BAT"
+tmp = "TEMP"
+
+[toast]
+close = "Închide"
+details = "Detalii"
+privacy = "Setări de confidențialitate"
+storage = "Setări de stocare"
+network = "Panoul Rețea"
+reliability = "Monitor de fiabilitate"
+notifications = "Notificări"
+ai = "Sesiuni IA"
+update = "Actualizează"

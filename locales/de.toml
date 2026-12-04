@@ -176,6 +176,8 @@ peak_down = "Höchstwert Empfangen"
 peak_up = "Höchstwert Senden"
 peak_read = "Höchstwert Lesen"
 peak_write = "Höchstwert Schreiben"
+used_shared = "Belegt (gemeinsam)"
+now = "Jetzt"
 
 [about]
 version = "Version {v}"
@@ -186,6 +188,7 @@ based_on = "Basiert auf winstats von {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} Std. {m} Min."
 minutes = "{m} Min."
+percent = "{n} %"
 
 [alerts]
 cpu_load = "CPU-Auslastung"
@@ -207,6 +210,8 @@ disk_free = "Freier Speicherplatz"
 fired_disk = "Auf {drive} sind nur noch {free} frei (Grenzwert {limit})."
 offline = "Internetausfall"
 fired_offline = "Seit {minutes} Min. kein Internet: {why}."
+card_above = "{seconds} s lang über {limit}, jetzt {value}."
+card_below = "Unter {limit}, jetzt {value}."
 
 [settings]
 lhm_elevated = "Hilfsprogramm als Administrator ausführen"
@@ -316,7 +321,7 @@ auto = "Nach neuen Versionen suchen"
 auto_desc = "Fragt höchstens einmal am Tag bei GitHub die neueste Versionsnummer ab und meldet, wenn eine neue Version erschienen ist. GitHub sieht nur die Anfrage selbst (Ihre IP-Adresse und die Version von Windows Stats); es werden keine Einstellungen, Messwerte oder Kennungen gesendet."
 ask = "Soll Windows Stats nach neuen Versionen suchen?\n\nHöchstens einmal am Tag fragt es bei GitHub die neueste Versionsnummer ab und meldet, wenn eine neue Version verfügbar ist; Sie können dann unter Einstellungen > Info aktualisieren. GitHub sieht nur die Anfrage selbst (Ihre IP-Adresse und die Version von Windows Stats). Es werden keine Einstellungen, Messwerte oder Kennungen gesendet.\n\nSie können das jederzeit unter Einstellungen > Datenschutz ändern."
 toast_title = "Windows Stats {version} ist verfügbar"
-toast_body = "Klicken Sie, um Einstellungen > Info zu öffnen und zu aktualisieren."
+toast_body = "Windows Stats lädt sie herunter, prüft sie und startet neu; Ihre Einstellungen bleiben erhalten."
 
 [ai]
 desc = "Wenn ein lokales KI-Modell läuft (Ollama, llama.cpp, KoboldCpp, LocalAI), erkennt Windows Stats das und hält fest, wie stark der Computer währenddessen arbeitet: die Höchstwerte für CPU, GPU, Grafikspeicher, Arbeitsspeicher und Temperaturen. Sitzungen werden nur auf diesem Computer gespeichert; der Name des Modells wird über die eigene lokale Adresse des Programms (127.0.0.1) abgefragt."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Neu in Windows Stats {version}"
-body = "Warnungen nennen jetzt das verantwortliche Programm. Neue Warnungen, die erst aktiv sind, wenn Sie sie einschalten: Mikrofon oder Kamera lange in Benutzung, ein Programm, dessen Speicher ständig wächst, ein fast voller Datenträger. Klicken Sie, um sie einzurichten."
+body = "Ein ruhigeres Erscheinungsbild: eine Akzentfarbe, lesbare Beschriftungen auf der Leiste, die Auslastung in den Titeln der Panels und die Registerkarten Jetzt | Letzte 24 Stunden. Die Karten sagen, was passiert ist, und haben Schaltflächen, die zeigen, wohin sie führen."
 
 [stability]
 count = "Unerwartete Neustarts in 30 Tagen: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "kein Stoppcode"
 open = "Klicken Sie für die Zuverlässigkeitsüberwachung"
 setting = "Unerwartete Neustarts"
 setting_desc = "Nachdem Windows ohne sauberes Herunterfahren neu gestartet wurde (Bluescreen, Stromausfall, Einfrieren), meldet eine Benachrichtigung einmalig, wann es passiert ist und wie oft das in den letzten 30 Tagen vorkam. Die Angaben stammen aus dem Ereignisprotokoll von Windows selbst."
+card_blue_title = "Bluescreen · {when}"
+card_blue_body = "Windows wurde mit {code} angehalten."
+card_restart_title = "Unerwarteter Neustart · {when}"
+card_restart_body = "Windows wurde ohne Herunterfahren neu gestartet: Stromausfall, ein Absturz oder der Netzschalter."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Letzter Ausfall"
 ongoing = "dauert an"
 why_no_internet = "mit dem Netzwerk verbunden, aber das Internet ist nicht erreichbar"
 why_no_network = "keine Netzwerkverbindung"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "NETZ"
+bat = "AKKU"
+tmp = "TEMP"
+
+[toast]
+close = "Schließen"
+details = "Details"
+privacy = "Datenschutzeinstellungen"
+storage = "Speichereinstellungen"
+network = "Netzwerkpanel"
+reliability = "Zuverlässigkeitsüberwachung"
+notifications = "Benachrichtigungen"
+ai = "KI-Sitzungen"
+update = "Update"

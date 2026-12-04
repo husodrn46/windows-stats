@@ -176,6 +176,8 @@ peak_down = "最高下载"
 peak_up = "最高上传"
 peak_read = "最高读取"
 peak_write = "最高写入"
+used_shared = "已用（共享）"
+now = "当前"
 
 [about]
 version = "版本 {v}"
@@ -186,6 +188,7 @@ based_on = "基于 {author} 的 winstats（MIT）"
 per_second = "/s"
 hours_minutes = "{h} 小时 {m} 分钟"
 minutes = "{m} 分钟"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "处理器负载"
@@ -207,6 +210,8 @@ disk_free = "磁盘可用空间"
 fired_disk = "{drive} 仅剩 {free} 可用空间（阈值 {limit}）。"
 offline = "互联网中断"
 fired_offline = "已有 {minutes} 分钟无法连接互联网：{why}。"
+card_above = "超过 {limit} 已持续 {seconds} 秒，当前为 {value}。"
+card_below = "低于 {limit}，当前为 {value}。"
 
 [settings]
 lhm_elevated = "以管理员身份运行辅助程序"
@@ -316,7 +321,7 @@ auto = "检查新版本"
 auto_desc = "每天最多一次向 GitHub 查询最新版本号，并在有新版本发布时通知你。GitHub 只能看到请求本身（你的 IP 地址和 Windows Stats 版本）；不会发送任何设置、读数或标识符。"
 ask = "要让 Windows Stats 检查新版本吗？\n\n它每天最多一次向 GitHub 查询最新版本号，并在有新版本可用时通知你；之后你可以在“设置 > 关于”中更新。GitHub 只能看到请求本身（你的 IP 地址和 Windows Stats 版本）。不会发送任何设置、读数或标识符。\n\n你可以随时在“设置 > 隐私”中更改此选项。"
 toast_title = "Windows Stats {version} 现已推出"
-toast_body = "单击打开“设置 > 关于”并进行更新。"
+toast_body = "Windows Stats 会下载、校验并重启；你的设置会保留。"
 
 [ai]
 desc = "当本地 AI 模型（Ollama、llama.cpp、KoboldCpp、LocalAI）运行时，Windows Stats 会检测到它，并记录这段时间电脑的负荷情况：处理器、显卡、显存、内存的最高值以及最高温度。会话仅保存在这台电脑上；模型名称是向该程序自己的本地地址（127.0.0.1）查询获得的。"
@@ -343,7 +348,7 @@ seconds = "{n} 秒"
 
 [news]
 title = "Windows Stats {version} 新增功能"
-body = "警告现在会显示引起警告的程序名称。新增警告（默认关闭，需手动开启）：麦克风或相机长时间被使用、内存持续增长的程序、几乎已满的磁盘。单击进行设置。"
+body = "更清爽的外观：单一强调色、任务栏条上清晰可读的标签、面板标题中的负载，以及“当前 | 过去 24 小时”标签页。通知卡片会说明发生了什么，并带有指明去向的按钮。"
 
 [stability]
 count = "30 天内意外重启次数：{n}。"
@@ -355,6 +360,10 @@ no_stop_short = "无终止代码"
 open = "单击以打开可靠性监视器"
 setting = "意外重启"
 setting_desc = "Windows 未正常关机而重启后（蓝屏、断电、死机），会显示一次通知，说明发生时间以及过去 30 天内发生的次数。数据读取自 Windows 自己的事件日志。"
+card_blue_title = "蓝屏 · {when}"
+card_blue_body = "Windows 已停止运行，停止代码：{code}。"
+card_restart_title = "意外重启 · {when}"
+card_restart_body = "Windows 未经关机就重新启动了：可能是断电、死机或按下了电源按钮。"
 
 [online]
 section = "互联网"
@@ -370,3 +379,23 @@ last = "最近一次中断"
 ongoing = "仍在持续"
 why_no_internet = "已连接到网络，但无法访问互联网"
 why_no_network = "没有网络连接"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "内存"
+dsk = "磁盘"
+net = "网络"
+bat = "电池"
+tmp = "温度"
+
+[toast]
+close = "关闭"
+details = "详细信息"
+privacy = "隐私设置"
+storage = "存储设置"
+network = "网络面板"
+reliability = "可靠性监视器"
+notifications = "通知"
+ai = "AI 会话"
+update = "更新"

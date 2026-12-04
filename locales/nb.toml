@@ -176,6 +176,8 @@ peak_down = "Høyeste nedlasting"
 peak_up = "Høyeste opplasting"
 peak_read = "Høyeste lesing"
 peak_write = "Høyeste skriving"
+used_shared = "Brukt (delt)"
+now = "Nå"
 
 [about]
 version = "Versjon {v}"
@@ -186,6 +188,7 @@ based_on = "Basert på winstats av {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} t {m} min"
 minutes = "{m} min"
+percent = "{n} %"
 
 [alerts]
 cpu_load = "Prosessorbelastning"
@@ -207,6 +210,8 @@ disk_free = "Ledig diskplass"
 fired_disk = "Bare {free} ledig på {drive} (grense {limit})."
 offline = "Internettbrudd"
 fired_offline = "Uten internett i {minutes} min: {why}."
+card_above = "Over {limit} i {seconds} s, nå {value}."
+card_below = "Under {limit}, nå {value}."
 
 [settings]
 lhm_elevated = "Kjør hjelpeprogrammet som administrator"
@@ -316,7 +321,7 @@ auto = "Se etter nye versjoner"
 auto_desc = "Spør GitHub høyst én gang om dagen om det nyeste versjonsnummeret og sier fra når en ny versjon er ute. GitHub ser bare selve forespørselen (IP-adressen din og Windows Stats-versjonen); ingen innstillinger, målinger eller identifikatorer sendes."
 ask = "Skal Windows Stats se etter nye versjoner?\n\nHøyst én gang om dagen spør det GitHub om det nyeste versjonsnummeret og sier fra når en ny versjon er tilgjengelig; du kan da oppdatere fra Innstillinger > Om. GitHub ser bare selve forespørselen (IP-adressen din og Windows Stats-versjonen). Ingen innstillinger, målinger eller identifikatorer sendes.\n\nDu kan endre dette når som helst i Innstillinger > Personvern."
 toast_title = "Windows Stats {version} er tilgjengelig"
-toast_body = "Klikk for å åpne Innstillinger > Om og oppdatere."
+toast_body = "Windows Stats laster den ned, kontrollerer den og starter på nytt; innstillingene dine beholdes."
 
 [ai]
 desc = "Når en lokal KI-modell kjører (Ollama, llama.cpp, KoboldCpp, LocalAI), oppdager Windows Stats det og noterer hvor hardt datamaskinen jobber imens: de høyeste verdiene for prosessor, grafikkort, grafikkminne, minne og temperaturer. Økter lagres bare på denne datamaskinen; modellnavnet hentes fra programmets egen lokale adresse (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Nytt i Windows Stats {version}"
-body = "Advarsler nevner nå programmet som står bak. Nye advarsler, av til du slår dem på: mikrofon eller kamera i bruk lenge, et program som bruker stadig mer minne, en disk som er nesten full. Klikk for å sette dem opp."
+body = "Et rolig utseende: én aksentfarge, tekster du kan lese på linjen, belastningen i paneltitlene og fanene Nå | Siste 24 timer. Kortene forteller hva som skjedde, og knappene viser hvor de fører."
 
 [stability]
 count = "Uventede omstarter på 30 dager: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "ingen stoppkode"
 open = "Klikk for Pålitelighetsovervåking"
 setting = "Uventede omstarter"
 setting_desc = "Når Windows har startet på nytt uten å avslutte riktig (en blåskjerm, strømbrudd, frysing), viser et varsel én gang når det skjedde og hvor ofte det har skjedd de siste 30 dagene. Leses fra Windows' egen hendelseslogg."
+card_blue_title = "Blåskjerm · {when}"
+card_blue_body = "Windows stoppet med {code}."
+card_restart_title = "Uventet omstart · {when}"
+card_restart_body = "Windows startet på nytt uten å slås av: strømbrudd, frys eller strømknappen."
 
 [online]
 section = "Internett"
@@ -370,3 +379,23 @@ last = "Siste brudd"
 ongoing = "pågår"
 why_no_internet = "koblet til nettverket, men internett kan ikke nås"
 why_no_network = "ingen nettverkstilkobling"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISK"
+net = "NETT"
+bat = "BATT"
+tmp = "TEMP"
+
+[toast]
+close = "Lukk"
+details = "Detaljer"
+privacy = "Personverninnstillinger"
+storage = "Lagringsinnstillinger"
+network = "Nettverkspanel"
+reliability = "Pålitelighetsovervåking"
+notifications = "Varsler"
+ai = "KI-økter"
+update = "Oppdater"

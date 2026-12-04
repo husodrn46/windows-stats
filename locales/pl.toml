@@ -176,6 +176,8 @@ peak_down = "Szczyt pobierania"
 peak_up = "Szczyt wysyłania"
 peak_read = "Szczyt odczytu"
 peak_write = "Szczyt zapisu"
+used_shared = "Używane (współdzielone)"
+now = "Teraz"
 
 [about]
 version = "Wersja {v}"
@@ -186,6 +188,7 @@ based_on = "Na podstawie winstats autorstwa {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} godz. {m} min"
 minutes = "{m} min"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Obciążenie procesora"
@@ -207,6 +210,8 @@ disk_free = "Wolne miejsce na dysku"
 fired_disk = "Na dysku {drive} zostało tylko {free} wolnego miejsca (próg {limit})."
 offline = "Przerwa w dostępie do internetu"
 fired_offline = "Brak internetu od {minutes} min: {why}."
+card_above = "Powyżej {limit} od {seconds} s, teraz {value}."
+card_below = "Poniżej {limit}, teraz {value}."
 
 [settings]
 lhm_elevated = "Uruchamiaj program pomocniczy jako administrator"
@@ -316,7 +321,7 @@ auto = "Sprawdzaj nowe wersje"
 auto_desc = "Najwyżej raz dziennie pyta GitHub o numer najnowszego wydania i informuje, gdy pojawi się nowa wersja. GitHub widzi tylko samo zapytanie (Twój adres IP i wersję Windows Stats); nie są wysyłane żadne ustawienia, odczyty ani identyfikatory."
 ask = "Czy Windows Stats ma sprawdzać nowe wersje?\n\nNajwyżej raz dziennie program pyta GitHub o numer najnowszego wydania i informuje, gdy dostępna jest nowa wersja; możesz wtedy zaktualizować go w obszarze Ustawienia > Informacje. GitHub widzi tylko samo zapytanie (Twój adres IP i wersję Windows Stats). Nie są wysyłane żadne ustawienia, odczyty ani identyfikatory.\n\nMożesz to zmienić w dowolnym momencie w obszarze Ustawienia > Prywatność."
 toast_title = "Dostępna jest wersja Windows Stats {version}"
-toast_body = "Kliknij, aby otworzyć Ustawienia > Informacje i zaktualizować."
+toast_body = "Windows Stats pobiera ją, sprawdza i uruchamia się ponownie; Twoje ustawienia zostają zachowane."
 
 [ai]
 desc = "Gdy działa lokalny model AI (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats to zauważa i zapisuje, jak bardzo komputer jest w tym czasie obciążony: najwyższe wartości procesora, karty graficznej, pamięci wideo, pamięci i temperatur. Sesje są przechowywane tylko na tym komputerze; nazwa modelu jest pobierana z lokalnego adresu samego programu (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Nowości w Windows Stats {version}"
-body = "Ostrzeżenia wskazują teraz program, który je wywołał. Nowe ostrzeżenia, wyłączone, dopóki ich nie włączysz: mikrofon lub kamera używane przez długi czas, program, którego pamięć stale rośnie, prawie pełny dysk. Kliknij, aby je skonfigurować."
+body = "Spokojniejszy wygląd: jeden kolor akcentu, czytelne podpisy na pasku, obciążenie w tytułach paneli oraz karty Teraz | Ostatnie 24 godziny. Karty mówią, co się stało, a ich przyciski pokazują, dokąd prowadzą."
 
 [stability]
 count = "Nieoczekiwane restarty w ciągu 30 dni: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "brak kodu zatrzymania"
 open = "Kliknij, aby otworzyć Monitor niezawodności"
 setting = "Nieoczekiwane restarty"
 setting_desc = "Po każdym ponownym uruchomieniu Windows bez prawidłowego zamknięcia (niebieski ekran, utrata zasilania, zawieszenie) jednorazowe powiadomienie informuje, kiedy to się stało i ile razy w ciągu ostatnich 30 dni. Dane pochodzą z dziennika zdarzeń samego systemu Windows."
+card_blue_title = "Niebieski ekran · {when}"
+card_blue_body = "System Windows zatrzymał się z kodem {code}."
+card_restart_title = "Nieoczekiwany restart · {when}"
+card_restart_body = "System Windows uruchomił się ponownie bez zamknięcia: z powodu utraty zasilania, zawieszenia lub przycisku zasilania."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Ostatnia przerwa"
 ongoing = "trwa"
 why_no_internet = "połączono z siecią, ale internet jest niedostępny"
 why_no_network = "brak połączenia sieciowego"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DYSK"
+net = "SIEĆ"
+bat = "BAT"
+tmp = "TEMP"
+
+[toast]
+close = "Zamknij"
+details = "Szczegóły"
+privacy = "Ustawienia prywatności"
+storage = "Ustawienia magazynu"
+network = "Panel sieci"
+reliability = "Monitor niezawodności"
+notifications = "Powiadomienia"
+ai = "Sesje AI"
+update = "Aktualizuj"

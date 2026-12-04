@@ -176,6 +176,8 @@ peak_down = "Pic de réception"
 peak_up = "Pic d'envoi"
 peak_read = "Pic de lecture"
 peak_write = "Pic d'écriture"
+used_shared = "Utilisée (partagée)"
+now = "Maintenant"
 
 [about]
 version = "Version {v}"
@@ -186,6 +188,7 @@ based_on = "Basé sur winstats de {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} h {m} min"
 minutes = "{m} min"
+percent = "{n} %"
 
 [alerts]
 cpu_load = "Charge du processeur"
@@ -207,6 +210,8 @@ disk_free = "Espace disque libre"
 fired_disk = "Il ne reste que {free} d'espace libre sur {drive} (seuil : {limit})."
 offline = "Panne Internet"
 fired_offline = "Pas d'Internet depuis {minutes} min : {why}."
+card_above = "Au-dessus de {limit} depuis {seconds} s, actuellement {value}."
+card_below = "Sous {limit}, actuellement {value}."
 
 [settings]
 lhm_elevated = "Exécuter le programme auxiliaire en tant qu'administrateur"
@@ -316,7 +321,7 @@ auto = "Rechercher les nouvelles versions"
 auto_desc = "Au plus une fois par jour, demande à GitHub le numéro de la dernière version et vous prévient lorsqu'une nouvelle version est sortie. GitHub ne voit que la requête elle-même (votre adresse IP et la version de Windows Stats); aucun paramètre, aucune mesure ni aucun identifiant n'est envoyé."
 ask = "Windows Stats doit-il rechercher les nouvelles versions?\n\nAu plus une fois par jour, il demande à GitHub le numéro de la dernière version et vous prévient lorsqu'une nouvelle version est disponible; vous pouvez alors mettre à jour depuis Paramètres > À propos. GitHub ne voit que la requête elle-même (votre adresse IP et la version de Windows Stats). Aucun paramètre, aucune mesure ni aucun identifiant n'est envoyé.\n\nVous pouvez modifier ce choix à tout moment dans Paramètres > Confidentialité."
 toast_title = "Windows Stats {version} est disponible"
-toast_body = "Cliquez pour ouvrir Paramètres > À propos et mettre à jour."
+toast_body = "Windows Stats la télécharge, la vérifie et redémarre; vos paramètres sont conservés."
 
 [ai]
 desc = "Lorsqu'un modèle d'IA local s'exécute (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats le détecte et note l'effort fourni par l'ordinateur pendant ce temps : les pics d'utilisation du processeur, de la carte graphique, de la mémoire vidéo et de la mémoire, ainsi que les températures maximales. Les sessions sont conservées uniquement sur cet ordinateur; le nom du modèle est demandé à l'adresse locale du programme lui-même (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Nouveautés de Windows Stats {version}"
-body = "Les avertissements indiquent désormais le programme en cause. Nouveaux avertissements, désactivés tant que vous ne les activez pas : microphone ou caméra utilisés longtemps, programme dont la mémoire ne cesse d'augmenter, disque presque plein. Cliquez pour les configurer."
+body = "Un aspect plus calme : une seule couleur d'accent, des libellés lisibles sur la barre, la charge dans les titres des panneaux et des onglets Maintenant | Dernières 24 heures. Les cartes indiquent ce qui s'est passé et ont des boutons qui disent où ils mènent."
 
 [stability]
 count = "Redémarrages inattendus sur 30 jours : {n}."
@@ -355,6 +360,10 @@ no_stop_short = "aucun code d'arrêt"
 open = "Cliquez pour ouvrir le Moniteur de fiabilité"
 setting = "Redémarrages inattendus"
 setting_desc = "Après un redémarrage de Windows sans arrêt correct (écran bleu, panne de courant, blocage), une notification indique une seule fois quand cela s'est produit et combien de fois au cours des 30 derniers jours. Informations lues dans le propre journal des événements de Windows."
+card_blue_title = "Écran bleu · {when}"
+card_blue_body = "Windows s'est arrêté avec le code {code}."
+card_restart_title = "Redémarrage inattendu · {when}"
+card_restart_body = "Windows a redémarré sans s'être arrêté normalement : panne de courant, blocage ou bouton d'alimentation."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Dernière panne"
 ongoing = "en cours"
 why_no_internet = "connecté au réseau, mais Internet est inaccessible"
 why_no_network = "aucune connexion réseau"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISQ"
+net = "RÉS"
+bat = "BAT"
+tmp = "TEMP"
+
+[toast]
+close = "Fermer"
+details = "Détails"
+privacy = "Paramètres de confidentialité"
+storage = "Paramètres de stockage"
+network = "Panneau Réseau"
+reliability = "Moniteur de fiabilité"
+notifications = "Notifications"
+ai = "Sessions IA"
+update = "Mise à jour"

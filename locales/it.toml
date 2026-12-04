@@ -176,6 +176,8 @@ peak_down = "Picco di download"
 peak_up = "Picco di upload"
 peak_read = "Picco di lettura"
 peak_write = "Picco di scrittura"
+used_shared = "Usata (condivisa)"
+now = "Adesso"
 
 [about]
 version = "Versione {v}"
@@ -186,6 +188,7 @@ based_on = "Basato su winstats di {author} (MIT)"
 per_second = "/s"
 hours_minutes = "{h} h {m} min"
 minutes = "{m} min"
+percent = "{n}%"
 
 [alerts]
 cpu_load = "Carico del processore"
@@ -207,6 +210,8 @@ disk_free = "Spazio libero su disco"
 fired_disk = "Restano solo {free} liberi su {drive} (limite {limit})."
 offline = "Interruzione di Internet"
 fired_offline = "Senza Internet da {minutes} min: {why}."
+card_above = "Sopra {limit} da {seconds} s, ora {value}."
+card_below = "Sotto {limit}, ora {value}."
 
 [settings]
 lhm_elevated = "Esegui il processo ausiliario come amministratore"
@@ -316,7 +321,7 @@ auto = "Cerca nuove versioni"
 auto_desc = "Al massimo una volta al giorno chiede a GitHub il numero dell'ultima versione e ti avvisa quando ne esce una nuova. GitHub vede solo la richiesta stessa (il tuo indirizzo IP e la versione di Windows Stats); non vengono inviati impostazioni, letture o identificatori."
 ask = "Vuoi che Windows Stats cerchi nuove versioni?\n\nAl massimo una volta al giorno chiede a GitHub il numero dell'ultima versione e ti avvisa quando ne è disponibile una nuova; potrai quindi aggiornare da Impostazioni > Informazioni. GitHub vede solo la richiesta stessa (il tuo indirizzo IP e la versione di Windows Stats). Non vengono inviati impostazioni, letture o identificatori.\n\nPuoi cambiare questa scelta in qualsiasi momento in Impostazioni > Privacy."
 toast_title = "Windows Stats {version} è disponibile"
-toast_body = "Fai clic per aprire Impostazioni > Informazioni e aggiornare."
+toast_body = "Windows Stats lo scarica, lo verifica e si riavvia; le tue impostazioni vengono mantenute."
 
 [ai]
 desc = "Quando è in esecuzione un modello di IA locale (Ollama, llama.cpp, KoboldCpp, LocalAI), Windows Stats lo rileva e annota quanto lavora il computer nel frattempo: i picchi di processore, scheda grafica, memoria video, memoria e temperature. Le sessioni vengono conservate solo su questo computer; il nome del modello viene chiesto all'indirizzo locale del programma stesso (127.0.0.1)."
@@ -343,7 +348,7 @@ seconds = "{n} s"
 
 [news]
 title = "Novità di Windows Stats {version}"
-body = "Gli avvisi ora indicano il programma che li causa. Nuovi avvisi, disattivati finché non li attivi: microfono o fotocamera in uso a lungo, un programma la cui memoria continua a crescere, un disco quasi pieno. Fai clic per configurarli."
+body = "Un aspetto più sobrio: un solo colore di risalto, etichette leggibili sulla barra, il carico nei titoli dei pannelli e le schede Adesso | Ultime 24 ore. Le schede dicono cosa è successo e hanno pulsanti che indicano dove portano."
 
 [stability]
 count = "Riavvii imprevisti in 30 giorni: {n}."
@@ -355,6 +360,10 @@ no_stop_short = "nessun codice di arresto"
 open = "Fai clic per aprire Monitoraggio affidabilità"
 setting = "Riavvii imprevisti"
 setting_desc = "Una volta, dopo che Windows si è riavviato senza un arresto regolare (schermata blu, interruzione di corrente, blocco), una notifica indica quando è successo e quante volte negli ultimi 30 giorni. I dati vengono letti dal registro eventi di Windows stesso."
+card_blue_title = "Schermata blu · {when}"
+card_blue_body = "Windows si è arrestato con {code}."
+card_restart_title = "Riavvio imprevisto · {when}"
+card_restart_body = "Windows si è riavviato senza arrestarsi: un'interruzione di corrente, un blocco o il pulsante di accensione."
 
 [online]
 section = "Internet"
@@ -370,3 +379,23 @@ last = "Ultima interruzione"
 ongoing = "in corso"
 why_no_internet = "connesso alla rete, ma Internet non è raggiungibile"
 why_no_network = "nessuna connessione di rete"
+
+[strip]
+cpu = "CPU"
+gpu = "GPU"
+ram = "RAM"
+dsk = "DISCO"
+net = "RETE"
+bat = "BATT"
+tmp = "TEMP"
+
+[toast]
+close = "Chiudi"
+details = "Dettagli"
+privacy = "Impostazioni privacy"
+storage = "Impostazioni archiviazione"
+network = "Pannello Rete"
+reliability = "Cronologia affidabilità"
+notifications = "Notifiche"
+ai = "Sessioni IA"
+update = "Aggiorna"
