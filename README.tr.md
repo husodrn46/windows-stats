@@ -32,6 +32,9 @@ geliştirilmiştir.
   elektrik kesintisi, donma) bir kart ne zaman olduğunu, mavi ekranın durdurma kodunu ve son 30 günde
   kaç kez olduğunu söyler. Kayıt İşlemci panelinde durur; tıklayınca Windows Güvenilirlik İzleyicisi
   açılır. Windows'un kendi olay günlüğünden okunur; varsayılan olarak açık, Ayarlar > Bildirimler'den kapatılır.
+- **Son 24 saat**: dakikada bir işlemci, bellek, ekran kartı, ağ ve disk ortalamaları (ve en yüksek
+  sıcaklıklar) ayarların yanındaki günlük bir CSV dosyasına yazılır, 7 gün tutulur; paneller son 24 saati ve
+  en yüksek değeri saatiyle gösterir. Ayarlar > Gizlilik'ten kapatılır, klasör oradan açılır.
 - **İnternet kesintileri**: ağ paneli internete şu an çıkılıp çıkılamadığını ve bugünün ve son haftanın
   kesintilerini gösterir; bilgi Windows'un kendi bağlantı denetiminden gelir (Windows Stats bunun için hiçbir
   şey göndermez). İsteğe bağlı bir kural, internet belirlediğiniz süreden uzun yoksa uyarır.

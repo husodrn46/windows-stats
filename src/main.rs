@@ -12,6 +12,7 @@ mod canvas;
 mod cli;
 mod collector;
 mod config;
+mod history;
 mod dwtext;
 mod i18n;
 mod install;

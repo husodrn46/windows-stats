@@ -28,6 +28,9 @@ Inspired by [Stats](https://github.com/exelban/stats) for macOS and built on
   a power loss, a freeze), a card says when it happened, the stop code of a blue screen and how
   often it happened in the last 30 days. The CPU panel keeps the record; a click opens Windows
   Reliability Monitor. Read from Windows' own event log, on by default, off in Settings > Notifications.
+- **The last 24 hours**: once a minute the averages of CPU, memory, GPU, network and disk (and the
+  highest temperatures) go into a CSV file per day next to the settings, kept for 7 days; the panels
+  show the last 24 hours and the peak with its time. Settings > Privacy switches it off and opens the folder.
 - **Internet outages**: the network panel shows whether the internet is reachable now and the
   outages of today and the last week, from Windows' own connectivity check (Windows Stats sends
   nothing for it); an optional rule warns when the internet has been gone for longer than you set.

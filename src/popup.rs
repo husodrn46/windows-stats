@@ -1164,6 +1164,37 @@ fn link_speed(bps: u64) -> String {
 
 use crate::widgets::temp_color;
 
+/// "Last 24 hours" from the minute history: the highest value per 5 minutes (0 where nothing was
+/// recorded, the PC was off) and the peak of the day with its time. Nothing before the first minutes.
+fn day_chart(ui: &mut Ui, m: &MetricsData, value: impl Fn(&crate::history::Minute) -> Option<f32>, show: fn(f32) -> String) {
+    if m.history.len() < 2 {
+        return;
+    }
+    let now = crate::update::now_secs();
+    ui.section(&t("popup.last_24h"));
+    let b = crate::history::buckets(&m.history, now, 288, &value);
+    ui.chart(&b, 36.0, ui.t.accent);
+    if let Some((v, at)) = crate::history::peak(&m.history, now, &value) {
+        ui.row(&t("popup.peak"), &format!("{} \u{00B7} {}", show(v), crate::aiwatch::when(at)));
+    }
+}
+
+/// The same for two rates sharing a scale (download / upload, read / write).
+fn day_chart2(ui: &mut Ui, m: &MetricsData, a: fn(&crate::history::Minute) -> f32, b: fn(&crate::history::Minute) -> f32, colors: (Color, Color), labels: (&str, &str), floor: f32) {
+    if m.history.len() < 2 {
+        return;
+    }
+    let now = crate::update::now_secs();
+    ui.section(&t("popup.last_24h"));
+    let (va, vb) = (crate::history::buckets(&m.history, now, 288, |x| Some(a(x))), crate::history::buckets(&m.history, now, 288, |x| Some(b(x))));
+    ui.chart2(&va, &vb, 36.0, colors.0, colors.1, floor);
+    for (f, label) in [(a, labels.0), (b, labels.1)] {
+        if let Some((v, at)) = crate::history::peak(&m.history, now, |x| Some(f(x))) {
+            ui.row(&t(label), &format!("{} \u{00B7} {}", format_bytes_rate(v as f64), crate::aiwatch::when(at)));
+        }
+    }
+}
+
 fn pct(v: f32) -> String {
     format!("{}%", (v * 100.0).round() as i32)
 }
@@ -1226,6 +1257,7 @@ fn draw_cpu(ui: &mut Ui, m: &MetricsData) {
     }
     let breaks = m.cpu_breaks();
     ui.cores(&m.cpu_cores, &m.cpu_classes, &breaks, &m.cpu_smt, &m.cpu_ids);
+    day_chart(ui, m, |x| Some(x.cpu), pct);
     ui.section(&t("popup.top_processes"));
     ui.processes(&m.top_cpu, ProcMode::Cpu, m.top_n, true);
     // unexpected restarts in the last 30 days, when there were any; a click opens Reliability Monitor
@@ -1266,6 +1298,7 @@ fn draw_mem(ui: &mut Ui, m: &MetricsData) {
     ui.row(&t("popup.used"), &format_bytes(m.mem.used));
     ui.row(&t("popup.free"), &format_bytes(m.mem.total.saturating_sub(m.mem.used)));
     ui.row(&t("popup.committed"), &format!("{} / {}", format_bytes(m.mem.commit_used), format_bytes(m.mem.commit_total)));
+    day_chart(ui, m, |x| Some(x.mem), pct);
     if m.mem_processes > 0 {
         // where the physical memory goes: process private sets, kernel pools, the rest of "used"
         // (driver-locked pages such as VM memory, shared/mapped pages, hardware reserved) and
@@ -1323,6 +1356,9 @@ fn draw_gpu(ui: &mut Ui, m: &MetricsData) {
     if let Some(rpm) = m.gpu_fan_rpm {
         ui.row(&t("popup.fan"), &format!("{rpm} RPM"));
     }
+    if m.gpu.is_some() {
+        day_chart(ui, m, |x| x.gpu, pct);
+    }
     if m.vram_budget > 0 {
         let frac = m.vram_used as f32 / m.vram_budget as f32;
         ui.section(&t("popup.video_memory"));
@@ -1379,6 +1415,7 @@ fn draw_net(ui: &mut Ui, m: &MetricsData) {
         ui.row(&t("popup.latency"), &ms(m.net_latency));
         ui.row(&t("popup.jitter"), &ms(m.net_jitter));
     }
+    day_chart2(ui, m, |x| x.rx, |x| x.tx, (DOWN, UP), ("popup.peak_down", "popup.peak_up"), 10.0 * 1024.0);
     // the internet connection as Windows sees it, and the outages of today and the last week
     {
         use crate::metrics::online::{day_start, State};
@@ -1467,6 +1504,7 @@ fn draw_disk(ui: &mut Ui, m: &MetricsData) {
     ui.legend(&[(&read, READ), (&write, WRITE), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
     ui.row_colored(&read, &format_bytes_rate(m.disk_read), READ);
     ui.row_colored(&write, &format_bytes_rate(m.disk_write), WRITE);
+    day_chart2(ui, m, |x| x.read, |x| x.write, (READ, WRITE), ("popup.peak_read", "popup.peak_write"), 1024.0 * 1024.0);
     if !m.disks.is_empty() {
         ui.section(&t("popup.physical_disks"));
         for d in &m.disks {
