@@ -77,6 +77,16 @@ impl Theme {
 
     /// Utilisation colour flowing from `base` to yellow, orange and red (see `usage_color`),
     /// darker shades on a light taskbar so yellow/orange stay readable.
+    /// The second series of a pair (upload, write): a neutral grey that reads next to the accent
+    /// without competing with it.
+    pub fn second(&self) -> Color {
+        if self.light {
+            Color::rgb(0x6B, 0x72, 0x80)
+        } else {
+            Color::rgb(0x8E, 0x95, 0x9E)
+        }
+    }
+
     pub fn usage(&self, v: f32, base: Color) -> Color {
         if self.light {
             ramp(v, &[(0.5, base), (0.6, Color::rgb(0xB8, 0x86, 0x00)), (0.75, Color::rgb(0xE0, 0x5A, 0x00)), (0.9, Color::rgb(0xD3, 0x2F, 0x2F))])
@@ -571,14 +581,10 @@ impl Widget for Mini {
 
 pub struct Speed(pub Kind);
 
-pub const DOWN: Color = Color::rgb(0x2E, 0x9C, 0xF6);
-pub const UP: Color = Color::rgb(0xF4, 0x43, 0x36);
-pub const READ: Color = Color::rgb(0x9C, 0x6A, 0xF6);
-pub const WRITE: Color = Color::rgb(0xFF, 0x98, 0x00);
-
-/// Colours of the two series (download/upload, read/write) under the module colour mode.
+/// Colours of the two series (download/upload, read/write) under the module colour mode: the
+/// first in the accent colour, the second in the theme's neutral grey.
 fn pair_colors(k: Kind, t: &Theme) -> (Color, Color) {
-    let default = if k == Kind::Disk { (READ, WRITE) } else { (DOWN, UP) };
+    let default = (t.accent, t.second());
     match t.mode(k) {
         ColorMode::Accent | ColorMode::Utilization => default,
         ColorMode::Mono => (t.text, t.dim),
