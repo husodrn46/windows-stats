@@ -1366,6 +1366,33 @@ fn draw_net(ui: &mut Ui, m: &MetricsData) {
         ui.row(&t("popup.latency"), &ms(m.net_latency));
         ui.row(&t("popup.jitter"), &ms(m.net_jitter));
     }
+    // the internet connection as Windows sees it, and the outages of today and the last week
+    {
+        use crate::metrics::online::{day_start, State};
+        let now = crate::update::now_secs();
+        ui.section(&t("online.section"));
+        let (state, color) = match m.net_state {
+            State::Online => (t("online.online"), ui.t.text),
+            State::NoInternet => (t("online.no_internet"), Color::rgb(0xFF, 0x95, 0x00)),
+            State::NoNetwork => (t("online.no_network"), Color::rgb(0xFF, 0x3B, 0x30)),
+            State::Unknown => (t("popup.na"), ui.t.dim),
+        };
+        ui.row_colored(&t("online.state"), &state, color);
+        let summary = |since: u64| {
+            let list: Vec<_> = m.outages.iter().filter(|o| o.end == 0 || o.end >= since).collect();
+            if list.is_empty() {
+                return t("online.none");
+            }
+            let secs: u64 = list.iter().map(|o| o.secs(now).min(now.saturating_sub(since))).sum();
+            tf("online.count", &[("n", &list.len().to_string()), ("time", &outage_time(secs))])
+        };
+        ui.row(&t("online.today"), &summary(day_start(now)));
+        ui.row(&t("online.week"), &summary(now.saturating_sub(7 * 86_400)));
+        if let Some(last) = m.outages.last() {
+            let end = if last.end == 0 { t("online.ongoing") } else { crate::aiwatch::when(last.end).rsplit(' ').next().unwrap_or_default().to_string() };
+            ui.row(&t("online.last"), &format!("{}\u{2013}{end} ({})", crate::aiwatch::when(last.start), outage_time(last.secs(now))));
+        }
+    }
     ui.section(&t("popup.since_start"));
     ui.row(&t("popup.received"), &format_bytes(m.net_total_rx));
     ui.row(&t("popup.sent"), &format_bytes(m.net_total_tx));
@@ -1399,6 +1426,17 @@ fn draw_net(ui: &mut Ui, m: &MetricsData) {
             }
             ui.clickable(start, Action::ToggleNet(i.alias.clone()));
         }
+    }
+}
+
+/// "45 s", "3 min", "1 h 20 min"
+fn outage_time(secs: u64) -> String {
+    if secs < 60 {
+        tf("ai.seconds", &[("n", &secs.to_string())])
+    } else if secs < 3600 {
+        tf("units.minutes", &[("m", &(secs / 60).to_string())])
+    } else {
+        tf("units.hours_minutes", &[("h", &(secs / 3600).to_string()), ("m", &(secs % 3600 / 60).to_string())])
     }
 }
 

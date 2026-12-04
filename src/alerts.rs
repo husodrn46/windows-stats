@@ -28,10 +28,12 @@ pub enum Metric {
     MemGrowth,
     /// GB free on the local drive with the least free space
     DiskFree,
+    /// minutes the current internet outage has lasted
+    Offline,
 }
 
 impl Metric {
-    pub const ALL: &'static [Metric] = &[Metric::CpuLoad, Metric::CpuTemp, Metric::GpuLoad, Metric::GpuTemp, Metric::MemUsage, Metric::DiskTemp, Metric::BatteryLevel, Metric::MicInUse, Metric::CameraInUse, Metric::MemGrowth, Metric::DiskFree];
+    pub const ALL: &'static [Metric] = &[Metric::CpuLoad, Metric::CpuTemp, Metric::GpuLoad, Metric::GpuTemp, Metric::MemUsage, Metric::DiskTemp, Metric::BatteryLevel, Metric::MicInUse, Metric::CameraInUse, Metric::MemGrowth, Metric::DiskFree, Metric::Offline];
 
     /// Current value, or None when this machine does not measure it.
     pub fn value(self, m: &MetricsData) -> Option<f32> {
@@ -47,6 +49,7 @@ impl Metric {
             Metric::CameraInUse => m.camera_supported.then(|| m.camera_use.first().map_or(0.0, |u| u.secs as f32 / 60.0)),
             Metric::MemGrowth => Some(m.mem_growth.as_ref().map_or(0.0, |g| g.grown as f32 / GIB)),
             Metric::DiskFree => m.low_drive.as_ref().map(|d| d.free as f32 / GIB),
+            Metric::Offline => (m.net_state != crate::metrics::online::State::Unknown).then(|| m.outage_secs.map_or(0.0, |s| s as f32 / 60.0)),
         }
     }
 
@@ -64,13 +67,14 @@ impl Metric {
             Metric::CameraInUse => "alerts.camera_in_use",
             Metric::MemGrowth => "alerts.mem_growth",
             Metric::DiskFree => "alerts.disk_free",
+            Metric::Offline => "alerts.offline",
         }
     }
 
     /// The value already measures a span of time (minutes in use, growth over hours): the rule
     /// fires as soon as it passes the limit, with no extra duration to set.
     pub fn own_duration(self) -> bool {
-        self.is_capture() || self == Metric::MemGrowth
+        self.is_capture() || self == Metric::MemGrowth || self == Metric::Offline
     }
 
     /// Microphone / camera: the value is how long one program has been using the device, in
@@ -100,7 +104,7 @@ impl Metric {
 
     /// "85 °C", "90%", "30 min"
     pub fn format(self, v: f32) -> String {
-        if self.is_capture() {
+        if self.is_capture() || self == Metric::Offline {
             crate::i18n::tf("alerts.minutes", &[("n", &format!("{v:.0}"))])
         } else if self == Metric::MemGrowth {
             format!("{} GB", crate::util::format_decimal(v as f64, 1))
@@ -148,6 +152,7 @@ pub fn default_rules() -> Vec<Rule> {
         Rule { enabled: false, metric: Metric::CameraInUse, above: true, threshold: 30.0, seconds: 0 },
         Rule { enabled: false, metric: Metric::MemGrowth, above: true, threshold: 1.0, seconds: 0 },
         Rule { enabled: false, metric: Metric::DiskFree, above: false, threshold: 10.0, seconds: 60 },
+        Rule { enabled: false, metric: Metric::Offline, above: true, threshold: 2.0, seconds: 0 },
     ]
 }
 
@@ -159,6 +164,8 @@ fn hysteresis(rule: &Rule) -> f32 {
         0.25
     } else if rule.metric == Metric::DiskFree {
         2.0
+    } else if rule.metric == Metric::Offline {
+        0.5
     } else if rule.metric.is_temperature() {
         3.0
     } else {
@@ -308,6 +315,33 @@ mod tests {
         assert_eq!(a.evaluate(&rules, &m, 60.0).len(), 1);
         assert_eq!(Metric::DiskFree.format(10.0), "10 GB");
         assert_eq!(Metric::DiskFree.settings_uri(), Some("ms-settings:storagesense"));
+    }
+
+    #[test]
+    fn offline_rule_fires_once_per_outage() {
+        use crate::metrics::online::State;
+        let rules = vec![Rule { enabled: true, metric: Metric::Offline, above: true, threshold: 2.0, seconds: 0 }];
+        let mut a = Alerts::default();
+        // not known yet: never measured
+        let mut m = MetricsData::default();
+        assert_eq!(Metric::Offline.value(&m), None);
+        m.net_state = State::Online;
+        assert_eq!(Metric::Offline.value(&m), Some(0.0));
+        m.net_state = State::NoInternet;
+        m.outage_secs = Some(90);
+        assert!(a.evaluate(&rules, &m, 5.0).is_empty());
+        m.outage_secs = Some(150);
+        assert_eq!(a.evaluate(&rules, &m, 5.0).len(), 1);
+        m.outage_secs = Some(600);
+        assert!(a.evaluate(&rules, &m, 5.0).is_empty());
+        // back online, then a new outage: a new card
+        m.net_state = State::Online;
+        m.outage_secs = None;
+        a.evaluate(&rules, &m, 5.0);
+        m.net_state = State::NoNetwork;
+        m.outage_secs = Some(130);
+        assert_eq!(a.evaluate(&rules, &m, 5.0).len(), 1);
+        assert_eq!(Metric::Offline.format(2.0), crate::i18n::tf("alerts.minutes", &[("n", "2")]));
     }
 
     #[test]

@@ -16,7 +16,7 @@ use crate::util::{pcwstr, wide};
 use windows::core::Interface;
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS};
 use windows::Win32::Media::Audio::{eCapture, AudioSessionStateActive, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE};
-use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 use windows::Win32::System::Registry::{RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER, KEY_READ, RRF_RT_REG_QWORD};
 use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
 
@@ -179,13 +179,7 @@ fn in_use(records: &[Record], now: u64, running: impl Fn(&Owner) -> bool) -> Vec
 /// Ids of the processes with a recording stream open on any active recording device right now.
 /// `None` when the audio system can't be asked.
 fn recording_pids() -> Option<Vec<u32>> {
-    thread_local! {
-        // the collector thread joins the multithreaded apartment once (harmless when it already has one)
-        static COM: () = unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        };
-    }
-    COM.with(|_| ());
+    crate::util::com_mta();
     let own = std::process::id();
     unsafe {
         let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;

@@ -112,6 +112,30 @@ pub fn system_light_theme() -> bool {
 
 /// Settings and log live in the user's profile: %APPDATA%\WindowsStats. `WINDOWS_STATS_HOME`
 /// overrides it (tests run against a scratch directory and leave the real settings alone).
+/// Join the multithreaded COM apartment once per thread (harmless when the thread already has one).
+pub fn com_mta() {
+    thread_local! {
+        static COM: () = unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+        };
+    }
+    COM.with(|_| ());
+}
+
+/// Local time minus UTC, in seconds (the offset in effect now).
+pub fn local_offset_secs() -> i64 {
+    let (lt, st) = unsafe { (windows::Win32::System::SystemInformation::GetLocalTime(), windows::Win32::System::SystemInformation::GetSystemTime()) };
+    let mins = |t: &windows::Win32::Foundation::SYSTEMTIME| (t.wDay as i64) * 1440 + (t.wHour as i64) * 60 + t.wMinute as i64;
+    let mut offset = mins(&lt) - mins(&st);
+    // across a month boundary the day difference is ±(days in month - 1): keep it within a day
+    if offset > 1440 {
+        offset -= 1440 * ((offset + 720) / 1440);
+    } else if offset < -1440 {
+        offset += 1440 * ((-offset + 720) / 1440);
+    }
+    offset * 60
+}
+
 pub fn config_dir() -> std::path::PathBuf {
     if let Some(home) = std::env::var_os("WINDOWS_STATS_HOME") {
         return std::path::PathBuf::from(home);

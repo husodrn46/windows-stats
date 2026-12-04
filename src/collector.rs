@@ -167,6 +167,9 @@ fn run(rx: Receiver<Cmd>, latest: Arc<Mutex<Option<MetricsData>>>, posted: Arc<A
     let mut drive_at = Instant::now();
     // unexpected restarts from the System event log: at start and every half hour
     let mut stability_at = Instant::now();
+    // the internet connection (Windows' own check) every 5 s; outages are kept for a week
+    let mut online = crate::metrics::online::Watch::default();
+    let mut online_at = Instant::now();
     // memory growth: a process sample every 10 minutes while the rule is on
     let mut growth = crate::metrics::growth::Growth::default();
     let mut growth_at = Instant::now();
@@ -229,6 +232,7 @@ fn run(rx: Receiver<Cmd>, latest: Arc<Mutex<Option<MetricsData>>>, posted: Arc<A
                     // without publishing it, the next tick measures from here
                     suspended = false;
                     metrics.update(false);
+                    online.resumed(crate::update::now_secs());
                     next = Instant::now() + interval(&settings);
                     crate::log!("collector: resumed");
                 }
@@ -279,6 +283,14 @@ fn run(rx: Receiver<Cmd>, latest: Arc<Mutex<Option<MetricsData>>>, posted: Arc<A
                         mic.clear();
                         metrics.data.mic_use.clear();
                         metrics.data.camera_use.clear();
+                    }
+                    if Instant::now() >= online_at {
+                        online_at = Instant::now() + Duration::from_secs(5);
+                        let now = crate::update::now_secs();
+                        online.tick(now);
+                        metrics.data.net_state = online.state;
+                        metrics.data.outages = online.list(now);
+                        metrics.data.outage_secs = online.current(now).map(|o| o.secs(now));
                     }
                     if Instant::now() >= stability_at {
                         stability_at = Instant::now() + Duration::from_secs(1800);

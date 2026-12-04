@@ -747,6 +747,14 @@ impl App {
                 }
                 body.push('\n');
                 body.push_str(&t("alerts.click_privacy"));
+            } else if f.rule.metric == alerts::Metric::Offline {
+                // "No internet for 3 min: connected to the network, but the internet cannot be reached."
+                let network = self.metrics.outages.last().map_or(true, |o| o.network);
+                let why = t(if network { "online.why_no_internet" } else { "online.why_no_network" });
+                body = i18n::tf("alerts.fired_offline", &[("minutes", &format!("{:.0}", f.value)), ("why", &why)]);
+                body.push('\n');
+                body.push_str(&t("online.click"));
+                self.toast_panel = Some(Kind::Net);
             } else if f.rule.metric == alerts::Metric::DiskFree {
                 // "Only 4.2 GB free left on C: (limit 10 GB)"
                 if let Some((drive, free)) = alerts::culprit(f.rule.metric, &self.metrics) {
