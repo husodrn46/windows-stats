@@ -110,6 +110,17 @@ See the [capture guide](docs/screenshots.md) to reproduce these images.
 
 ## Install
 
+### WinGet
+
+```powershell
+winget install --id husodrn46.WindowsStats -e --source winget
+```
+
+If WinGet cannot find the package, run `winget source update` and try again.
+The WinGet catalog can lag behind [GitHub Releases](https://github.com/husodrn46/windows-stats/releases/latest).
+
+### Manual installation
+
 No administrator rights needed; installs for your user account only.
 
 1. Download `WindowsStats-<version>-x64.zip` from

@@ -109,6 +109,17 @@ Bu görüntüleri yeniden hazırlamak için [çekim rehberine](docs/screenshots.
 
 ## Kurulum
 
+### WinGet
+
+```powershell
+winget install --id husodrn46.WindowsStats -e --source winget
+```
+
+Paket bulunamazsa `winget source update` komutunu çalıştırıp tekrar deneyin.
+WinGet kataloğundaki sürüm, [GitHub’daki son sürümden](https://github.com/husodrn46/windows-stats/releases/latest) geride olabilir.
+
+### Elle kurulum
+
 Yönetici izni gerekmez, yalnızca sizin kullanıcı hesabınıza kurulur.
 
 1. `WindowsStats-<sürüm>-x64.zip` dosyasını bir klasöre açın.
