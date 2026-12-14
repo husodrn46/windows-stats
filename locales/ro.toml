@@ -346,6 +346,18 @@ peak_cpu = "Procesor până la {v}"
 ram = "Memorie"
 seconds = "{n} s"
 
+[accessories]
+title = "Bateriile accesoriilor"
+description = "Dispozitive Bluetooth al căror nivel al bateriei este raportat de Windows. Poți alege cel mult două pentru bara de activități. Receptoarele USB nu sunt acceptate."
+empty = "Niciun dispozitiv conectat nu raportează nivelul bateriei."
+configure = "Alege dispozitivele în Setări > Widgeturi."
+unavailable = "Dispozitivul fixat {number} nu este disponibil"
+retained = "Păstrat pentru reconectare"
+limit = "Sunt alese două dispozitive. Anulează fixarea unuia pentru a alege altul."
+page = "Pagina {current} / {total}"
+previous = "‹ Dispozitivele anterioare"
+next = "Dispozitivele următoare ›"
+
 [news]
 title = "Noutăți în Windows Stats {version}"
 body = "Un aspect mai calm: o singură culoare de accent, etichete lizibile pe bară, încărcarea în titlurile panourilor și file Acum | Ultimele 24 de ore. Cardurile spun ce s-a întâmplat și au butoane care arată unde duc."

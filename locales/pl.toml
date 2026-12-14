@@ -346,6 +346,18 @@ peak_cpu = "CPU do {v}"
 ram = "RAM"
 seconds = "{n} s"
 
+[accessories]
+title = "Baterie akcesoriów"
+description = "Urządzenia Bluetooth, których poziom baterii zgłasza Windows. Na pasek zadań można wybrać maksymalnie dwa. Odbiorniki USB nie są obsługiwane."
+empty = "Żadne podłączone urządzenie nie zgłasza poziomu baterii."
+configure = "Urządzenia można wybrać w Ustawienia > Widżety."
+unavailable = "Przypięte urządzenie {number} jest niedostępne"
+retained = "Zachowane do ponownego połączenia"
+limit = "Wybrano dwa urządzenia. Aby wybrać inne, odepnij jedno z nich."
+page = "Strona {current} / {total}"
+previous = "‹ Poprzednie urządzenia"
+next = "Następne urządzenia ›"
+
 [news]
 title = "Nowości w Windows Stats {version}"
 body = "Spokojniejszy wygląd: jeden kolor akcentu, czytelne podpisy na pasku, obciążenie w tytułach paneli oraz karty Teraz | Ostatnie 24 godziny. Karty mówią, co się stało, a ich przyciski pokazują, dokąd prowadzą."

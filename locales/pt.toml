@@ -346,6 +346,18 @@ peak_cpu = "Processador até {v}"
 ram = "Memória"
 seconds = "{n} s"
 
+[accessories]
+title = "Baterias dos acessórios"
+description = "Dispositivos Bluetooth cujo nível de bateria o Windows indica. Pode escolher até dois para a barra de tarefas. Os recetores USB não são suportados."
+empty = "Nenhum dispositivo ligado indica o nível de bateria."
+configure = "Escolha os dispositivos em Definições > Widgets."
+unavailable = "Dispositivo afixado {number} indisponível"
+retained = "Guardado para voltar a ligar"
+limit = "Estão escolhidos dois dispositivos. Desafixe um para escolher outro."
+page = "Página {current} / {total}"
+previous = "‹ Dispositivos anteriores"
+next = "Dispositivos seguintes ›"
+
 [news]
 title = "Novidades do Windows Stats {version}"
 body = "Um aspeto mais calmo: uma única cor de destaque, legendas legíveis na barra, a carga nos títulos dos painéis e separadores Agora | Últimas 24 horas. Os cartões dizem o que aconteceu e têm botões que indicam para onde levam."

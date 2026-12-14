@@ -346,6 +346,18 @@ peak_cpu = "CPU bis {v}"
 ram = "RAM"
 seconds = "{n} s"
 
+[accessories]
+title = "Zubehör-Akkus"
+description = "Bluetooth-Geräte, deren Akkustand Windows meldet. Sie können bis zu zwei für die Taskleiste auswählen. USB-Empfänger werden nicht unterstützt."
+empty = "Kein verbundenes Gerät meldet einen Akkustand."
+configure = "Geräte unter Einstellungen > Widgets auswählen."
+unavailable = "Angeheftetes Gerät {number} nicht verfügbar"
+retained = "Für die erneute Verbindung behalten"
+limit = "Zwei Geräte ausgewählt. Lösen Sie eines, um ein anderes auszuwählen."
+page = "Seite {current} / {total}"
+previous = "‹ Vorherige Geräte"
+next = "Nächste Geräte ›"
+
 [news]
 title = "Neu in Windows Stats {version}"
 body = "Ein ruhigeres Erscheinungsbild: eine Akzentfarbe, lesbare Beschriftungen auf der Leiste, die Auslastung in den Titeln der Panels und die Registerkarten Jetzt | Letzte 24 Stunden. Die Karten sagen, was passiert ist, und haben Schaltflächen, die zeigen, wohin sie führen."

@@ -1,4 +1,5 @@
 pub mod battery;
+pub mod accessories;
 pub mod capture;
 pub mod growth;
 pub mod online;
@@ -79,6 +80,7 @@ pub struct MetricsData {
     /// an integrated GPU: `vram_used` is the shared system memory it uses
     pub vram_shared: bool,
     pub vram_total: u64,
+    pub accessory_batteries: Vec<accessories::AccessoryBattery>,
     pub battery: Option<battery::Battery>,
     pub battery_detail: Option<battery::BatteryDetail>,
     pub top_cpu: Vec<processes::ProcInfo>,

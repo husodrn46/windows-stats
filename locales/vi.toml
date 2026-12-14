@@ -346,6 +346,18 @@ peak_cpu = "CPU tối đa {v}"
 ram = "Bộ nhớ"
 seconds = "{n} giây"
 
+[accessories]
+title = "Pin phụ kiện"
+description = "Các thiết bị Bluetooth mà Windows báo mức pin. Bạn có thể chọn tối đa hai thiết bị cho thanh tác vụ. Không hỗ trợ bộ thu USB."
+empty = "Không có thiết bị đã kết nối nào báo mức pin."
+configure = "Chọn thiết bị trong Cài đặt > Tiện ích."
+unavailable = "Thiết bị đã ghim {number} không khả dụng"
+retained = "Được giữ lại để kết nối lại"
+limit = "Đã chọn hai thiết bị. Bỏ ghim một thiết bị để chọn thiết bị khác."
+page = "Trang {current} / {total}"
+previous = "‹ Thiết bị trước"
+next = "Thiết bị tiếp theo ›"
+
 [news]
 title = "Có gì mới trong Windows Stats {version}"
 body = "Giao diện dịu mắt hơn: một màu nhấn duy nhất, nhãn dễ đọc trên thanh, mức tải trong tiêu đề bảng điều khiển và các tab Hiện tại | 24 giờ qua. Thẻ cho biết điều gì đã xảy ra và có các nút cho biết chúng dẫn tới đâu."

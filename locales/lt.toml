@@ -346,6 +346,18 @@ peak_cpu = "CPU iki {v}"
 ram = "RAM"
 seconds = "{n} s"
 
+[accessories]
+title = "Priedų baterijos"
+description = "„Bluetooth“ įrenginiai, kurių baterijos lygį praneša „Windows“. Užduočių juostai galite pasirinkti iki dviejų. USB imtuvai nepalaikomi."
+empty = "Nė vienas prijungtas įrenginys nepraneša baterijos lygio."
+configure = "Įrenginius pasirinkite skiltyje Parametrai > Valdikliai."
+unavailable = "Prisegtas įrenginys {number} nepasiekiamas"
+retained = "Išsaugotas pakartotiniam prisijungimui"
+limit = "Pasirinkti du įrenginiai. Norėdami pasirinkti kitą, atsekite vieną."
+page = "Puslapis {current} / {total}"
+previous = "‹ Ankstesni įrenginiai"
+next = "Kiti įrenginiai ›"
+
 [news]
 title = "Kas naujo Windows Stats {version}"
 body = "Ramesnė išvaizda: viena akcento spalva, juostoje gerai įskaitomi užrašai, apkrova skydelių pavadinimuose ir skirtukai Dabar | Paskutinės 24 valandos. Kortelėse parašyta, kas įvyko, o mygtukai rodo, kur jie nuveda."

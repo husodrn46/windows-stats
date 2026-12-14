@@ -346,6 +346,18 @@ peak_cpu = "Processeur jusqu'à {v}"
 ram = "Mémoire"
 seconds = "{n} s"
 
+[accessories]
+title = "Batteries des accessoires"
+description = "Appareils Bluetooth dont Windows indique le niveau de batterie. Vous pouvez en choisir deux au plus pour la barre des tâches. Les récepteurs USB ne sont pas pris en charge."
+empty = "Aucun appareil connecté n’indique de niveau de batterie."
+configure = "Choisissez les appareils dans Paramètres > Widgets."
+unavailable = "Appareil épinglé {number} indisponible"
+retained = "Conservé pour la reconnexion"
+limit = "Deux appareils sont sélectionnés. Désépinglez-en un pour en choisir un autre."
+page = "Page {current} / {total}"
+previous = "‹ Appareils précédents"
+next = "Appareils suivants ›"
+
 [news]
 title = "Nouveautés de Windows Stats {version}"
 body = "Un aspect plus calme : une seule couleur d'accent, des légendes lisibles sur la barre, la charge dans les titres des panneaux et des onglets Maintenant | Dernières 24 heures. Les cartes disent ce qui s'est passé et ont des boutons qui indiquent où ils mènent."

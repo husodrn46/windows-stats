@@ -346,6 +346,18 @@ peak_cpu = "CPU līdz {v}"
 ram = "RAM"
 seconds = "{n} s"
 
+[accessories]
+title = "Piederumu akumulatori"
+description = "Bluetooth ierīces, kuru akumulatora līmeni ziņo Windows. Uzdevumjoslai var izvēlēties līdz divām. USB uztvērēji netiek atbalstīti."
+empty = "Neviena pievienotā ierīce neziņo akumulatora līmeni."
+configure = "Ierīces var izvēlēties sadaļā Iestatījumi > Logrīki."
+unavailable = "Piespraustā ierīce {number} nav pieejama"
+retained = "Saglabāta atkārtotai savienošanai"
+limit = "Ir izvēlētas divas ierīces. Lai izvēlētos citu, atspraudiet vienu."
+page = "Lappuse {current} / {total}"
+previous = "‹ Iepriekšējās ierīces"
+next = "Nākamās ierīces ›"
+
 [news]
 title = "Jaunumi Windows Stats {version}"
 body = "Mierīgāks izskats: viena akcentkrāsa, joslā labi salasāmi uzraksti, slodze paneļu virsrakstos un cilnes Tagad | Pēdējās 24 stundas. Kartītēs rakstīts, kas notika, un pogas norāda, uz kurieni tās ved."

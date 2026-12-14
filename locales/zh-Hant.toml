@@ -346,6 +346,18 @@ peak_cpu = "處理器最高 {v}"
 ram = "記憶體"
 seconds = "{n} 秒"
 
+[accessories]
+title = "配件電池"
+description = "Windows 回報電池電量的藍牙裝置。最多可為工作列選擇兩個。不支援 USB 接收器。"
+empty = "沒有已連線的裝置回報電池電量。"
+configure = "請在「設定 > 小工具」中選擇裝置。"
+unavailable = "已釘選的裝置 {number} 無法使用"
+retained = "保留以便重新連線"
+limit = "已選擇兩個裝置。請取消釘選其中一個以選擇其他裝置。"
+page = "第 {current} / {total} 頁"
+previous = "‹ 上一組裝置"
+next = "下一組裝置 ›"
+
 [news]
 title = "Windows Stats {version} 新功能"
 body = "更清爽的外觀：單一強調色、工作列橫條上清晰易讀的標籤、面板標題中的負載，以及「目前 | 過去 24 小時」索引標籤。通知卡片會說明發生了什麼事，並附有標明去向的按鈕。"

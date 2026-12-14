@@ -346,6 +346,18 @@ peak_cpu = "Processor upp till {v}"
 ram = "Minne"
 seconds = "{n} s"
 
+[accessories]
+title = "Batterier i tillbehör"
+description = "Bluetooth-enheter vars batterinivå Windows rapporterar. Du kan välja upp till två för aktivitetsfältet. USB-mottagare stöds inte."
+empty = "Ingen ansluten enhet rapporterar någon batterinivå."
+configure = "Välj enheter under Inställningar > Widgetar."
+unavailable = "Fäst enhet {number} är inte tillgänglig"
+retained = "Behålls för återanslutning"
+limit = "Två enheter är valda. Lossa en för att välja en annan."
+page = "Sida {current} / {total}"
+previous = "‹ Föregående enheter"
+next = "Nästa enheter ›"
+
 [news]
 title = "Nytt i Windows Stats {version}"
 body = "Ett lugnare utseende: en accentfärg, rubriker som går att läsa i fältet, belastningen i panelrubrikerna och flikarna Nu | Senaste 24 timmarna. Korten säger vad som hänt och har knappar som visar vart de leder."

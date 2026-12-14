@@ -346,6 +346,18 @@ peak_cpu = "CPU hingga {v}"
 ram = "Memori"
 seconds = "{n} dtk"
 
+[accessories]
+title = "Baterai aksesori"
+description = "Perangkat Bluetooth yang tingkat baterainya dilaporkan Windows. Anda dapat memilih hingga dua untuk taskbar. Penerima USB tidak didukung."
+empty = "Tidak ada perangkat tersambung yang melaporkan tingkat baterai."
+configure = "Pilih perangkat di Pengaturan > Widget."
+unavailable = "Perangkat yang disematkan {number} tidak tersedia"
+retained = "Disimpan untuk penyambungan ulang"
+limit = "Dua perangkat dipilih. Lepas sematan salah satunya untuk memilih yang lain."
+page = "Halaman {current} / {total}"
+previous = "‹ Perangkat sebelumnya"
+next = "Perangkat berikutnya ›"
+
 [news]
 title = "Yang baru di Windows Stats {version}"
 body = "Tampilan yang lebih tenang: satu warna aksen, label yang mudah dibaca di bilah, beban di judul panel, dan tab Sekarang | 24 jam terakhir. Kartu menjelaskan apa yang terjadi dan memiliki tombol yang menunjukkan ke mana tombol itu mengarah."

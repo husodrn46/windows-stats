@@ -345,6 +345,18 @@ peak_cpu = "CPU en çok {v}"
 ram = "RAM"
 seconds = "{n} sn"
 
+[accessories]
+title = "Aksesuar pilleri"
+description = "Windows'un pil düzeyini bildirdiği Bluetooth cihazlar. Görev çubuğu için en fazla iki cihaz seçebilirsiniz. USB alıcılar desteklenmez."
+empty = "Bağlı cihazların hiçbiri pil düzeyi bildirmiyor."
+configure = "Cihazları Ayarlar > Widget'lar bölümünden seçin."
+unavailable = "Sabitlenen cihaz {number} kullanılamıyor"
+retained = "Yeniden bağlantı için saklanıyor"
+limit = "İki cihaz seçili. Başka bir cihaz seçmek için birinin sabitlemesini kaldırın."
+page = "Sayfa {current} / {total}"
+previous = "‹ Önceki cihazlar"
+next = "Sonraki cihazlar ›"
+
 [news]
 title = "Windows Stats {version} ile gelenler"
 body = "Daha sakin bir görünüm: tek vurgu rengi, şeritte okunur başlıklar, panel başlıklarında anlık yük ve Şimdi | Son 24 saat sekmeleri. Kartlar ne olduğunu söylüyor, düğmeleri nereye götürdüğünü yazıyor."

@@ -346,6 +346,18 @@ peak_cpu = "CPU až {v}"
 ram = "RAM"
 seconds = "{n} s"
 
+[accessories]
+title = "Baterie příslušenství"
+description = "Zařízení Bluetooth, u kterých Windows hlásí stav baterie. Pro hlavní panel můžete vybrat nejvýše dvě. Přijímače USB nejsou podporovány."
+empty = "Žádné připojené zařízení nehlásí stav baterie."
+configure = "Zařízení vyberte v Nastavení > Widgety."
+unavailable = "Připnuté zařízení {number} není k dispozici"
+retained = "Zachováno pro opětovné připojení"
+limit = "Vybrána jsou dvě zařízení. Chcete-li vybrat jiné, jedno odepněte."
+page = "Stránka {current} / {total}"
+previous = "‹ Předchozí zařízení"
+next = "Další zařízení ›"
+
 [news]
 title = "Novinky ve Windows Stats {version}"
 body = "Klidnější vzhled: jedna zvýrazňovací barva, popisky čitelné na pruhu, zátěž v názvech panelů a karty Nyní | Posledních 24 hodin. Oznámení říkají, co se stalo, a mají tlačítka, která ukazují, kam vedou."

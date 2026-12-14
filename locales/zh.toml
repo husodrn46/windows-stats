@@ -346,6 +346,18 @@ peak_cpu = "处理器最高 {v}"
 ram = "内存"
 seconds = "{n} 秒"
 
+[accessories]
+title = "配件电池"
+description = "Windows 报告电池电量的蓝牙设备。最多可为任务栏选择两个。不支持 USB 接收器。"
+empty = "没有已连接的设备报告电池电量。"
+configure = "请在“设置 > 小组件”中选择设备。"
+unavailable = "已固定的设备 {number} 不可用"
+retained = "保留以便重新连接"
+limit = "已选择两个设备。请取消固定其中一个以选择其他设备。"
+page = "第 {current} / {total} 页"
+previous = "‹ 上一组设备"
+next = "下一组设备 ›"
+
 [news]
 title = "Windows Stats {version} 新增功能"
 body = "更清爽的外观：单一强调色、任务栏条上清晰可读的标签、面板标题中的负载，以及“当前 | 过去 24 小时”标签页。通知卡片会说明发生了什么，并带有指明去向的按钮。"

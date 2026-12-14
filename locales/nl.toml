@@ -346,6 +346,18 @@ peak_cpu = "Processor tot {v}"
 ram = "Geheugen"
 seconds = "{n} s"
 
+[accessories]
+title = "Batterijen van accessoires"
+description = "Bluetooth-apparaten waarvan Windows het batterijniveau doorgeeft. Je kunt er maximaal twee kiezen voor de taakbalk. USB-ontvangers worden niet ondersteund."
+empty = "Geen enkel verbonden apparaat geeft een batterijniveau door."
+configure = "Kies apparaten bij Instellingen > Widgets."
+unavailable = "Vastgemaakt apparaat {number} niet beschikbaar"
+retained = "Bewaard voor opnieuw verbinden"
+limit = "Er zijn twee apparaten gekozen. Maak er een los om een ander te kiezen."
+page = "Pagina {current} / {total}"
+previous = "‹ Vorige apparaten"
+next = "Volgende apparaten ›"
+
 [news]
 title = "Nieuw in Windows Stats {version}"
 body = "Een rustiger uiterlijk: één accentkleur, leesbare labels op de balk, de belasting in de paneeltitels en de tabbladen Nu | Afgelopen 24 uur. Meldingen vertellen wat er is gebeurd en hebben knoppen die laten zien waar ze naartoe leiden."

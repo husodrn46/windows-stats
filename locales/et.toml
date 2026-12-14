@@ -346,6 +346,18 @@ peak_cpu = "CPU kuni {v}"
 ram = "RAM"
 seconds = "{n} s"
 
+[accessories]
+title = "Lisaseadmete akud"
+description = "Bluetooth-seadmed, mille aku taset Windows teatab. Tegumiriba jaoks saab valida kuni kaks. USB-vastuvõtjaid ei toetata."
+empty = "Ükski ühendatud seade ei teata aku taset."
+configure = "Seadmed saab valida jaotises Sätted > Vidinad."
+unavailable = "Kinnitatud seade {number} pole saadaval"
+retained = "Hoitakse alles uuesti ühendamiseks"
+limit = "Valitud on kaks seadet. Teise valimiseks vabastage üks."
+page = "Leht {current} / {total}"
+previous = "‹ Eelmised seadmed"
+next = "Järgmised seadmed ›"
+
 [news]
 title = "Mis on uut: Windows Stats {version}"
 body = "Rahulikum ilme: üks aktsentvärv, ribal loetavad sildid, koormus paneelide pealkirjades ning vahekaardid Praegu | Viimased 24 tundi. Kaardid ütlevad, mis juhtus, ja nende nupud näitavad, kuhu need viivad."

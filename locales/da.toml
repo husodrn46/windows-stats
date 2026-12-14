@@ -346,6 +346,18 @@ peak_cpu = "Processor op til {v}"
 ram = "Hukommelse"
 seconds = "{n} s"
 
+[accessories]
+title = "Batterier i tilbehør"
+description = "Bluetooth-enheder, hvis batteriniveau Windows rapporterer. Du kan vælge op til to til proceslinjen. USB-modtagere understøttes ikke."
+empty = "Ingen tilsluttet enhed rapporterer et batteriniveau."
+configure = "Vælg enheder under Indstillinger > Widgets."
+unavailable = "Fastgjort enhed {number} er ikke tilgængelig"
+retained = "Beholdes til genforbindelse"
+limit = "To enheder er valgt. Frigør én for at vælge en anden."
+page = "Side {current} / {total}"
+previous = "‹ Forrige enheder"
+next = "Næste enheder ›"
+
 [news]
 title = "Nyt i Windows Stats {version}"
 body = "Et roligere udtryk: én accentfarve, tekster der kan læses på bjælken, belastningen i panelernes titler og fanerne Nu | Seneste 24 timer. Meddelelserne fortæller, hvad der skete, og har knapper, der viser, hvor de fører hen."

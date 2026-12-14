@@ -346,6 +346,18 @@ peak_cpu = "CPU up to {v}"
 ram = "RAM"
 seconds = "{n} s"
 
+[accessories]
+title = "Accessory batteries"
+description = "Bluetooth devices whose battery level Windows reports. Select up to two for the taskbar. USB receivers are not supported."
+empty = "No connected device reports a battery level."
+configure = "Choose devices in Settings > Widgets."
+unavailable = "Unavailable pinned device {number}"
+retained = "Kept for reconnect"
+limit = "Two devices selected. Unpin one to choose another."
+page = "Page {current} / {total}"
+previous = "‹ Previous devices"
+next = "Next devices ›"
+
 [news]
 title = "New in Windows Stats {version}"
 body = "A calmer look: one accent colour, captions you can read on the strip, the load in the panel titles and Now | Last 24 hours tabs. Cards say what happened and have buttons that say where they lead."

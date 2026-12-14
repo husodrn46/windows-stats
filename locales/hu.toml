@@ -346,6 +346,18 @@ peak_cpu = "CPU legfeljebb {v}"
 ram = "RAM"
 seconds = "{n} mp"
 
+[accessories]
+title = "Kiegészítők akkumulátora"
+description = "Bluetooth-eszközök, amelyek töltöttségét a Windows jelzi. A tálcára legfeljebb kettőt választhat. Az USB-vevők nem támogatottak."
+empty = "Egyik csatlakoztatott eszköz sem jelez töltöttséget."
+configure = "Az eszközöket a Beállítások > Widgetek részen választhatja ki."
+unavailable = "A rögzített {number}. eszköz nem érhető el"
+retained = "Megtartva az újracsatlakozáshoz"
+limit = "Két eszköz van kiválasztva. Másik választásához oldja fel az egyik rögzítését."
+page = "{current}. / {total} oldal"
+previous = "‹ Előző eszközök"
+next = "Következő eszközök ›"
+
 [news]
 title = "A Windows Stats {version} újdonságai"
 body = "Nyugodtabb megjelenés: egyetlen kiemelőszín, a sávon jól olvasható feliratok, a terhelés a panelek címében, valamint Most | Az elmúlt 24 óra fülek. Az értesítések leírják, mi történt, és a gombjaik megmutatják, hová vezetnek."
