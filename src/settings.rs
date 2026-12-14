@@ -585,6 +585,13 @@ fn page_appearance(ui: &mut Ui, cfg: &Config) {
         cfg_fx(move |cf| cf.chart_width = v)
     }).collect());
 
+    let r = ui.row(&t("settings.chart_style"), &t("settings.chart_style_desc"));
+    let sel = crate::CHART_STYLES.iter().position(|s| s.0 == cfg.chart_style);
+    ui.segmented(r, &crate::CHART_STYLES.iter().map(|s| t(s.1)).collect::<Vec<_>>(), sel, crate::CHART_STYLES.iter().map(|s| {
+        let v = s.0.to_string();
+        cfg_fx(move |c| c.chart_style = v.clone())
+    }).collect());
+
     let r = ui.row(&t("menu.bar_width"), "");
     let sel = crate::widgets::BAR_WIDTHS.iter().position(|b| b.0 == cfg.bar_width);
     ui.segmented(r, &crate::widgets::BAR_WIDTHS.iter().map(|b| t(b.2)).collect::<Vec<_>>(), sel, crate::widgets::BAR_WIDTHS.iter().map(|b| {

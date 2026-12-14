@@ -49,6 +49,9 @@ pub struct Config {
     pub split_pe_cores: bool,
     /// Width of line/network/disk chart widgets in DIP: 34 | 48 | 64 | 96
     pub chart_width: u32,
+    /// How history charts are drawn, on the strip and in the panels: "area" (a line over a
+    /// fill) | "dots" (a grid of dots, like a small LCD).
+    pub chart_style: String,
     /// Width of one core bar in the CPU bar chart: "small" | "medium" | "large"
     pub bar_width: String,
     /// Rows in the popup process lists: 5 | 8 | 10 | 15 | 20
@@ -130,6 +133,7 @@ impl Default for Config {
             group_pe_cores: false,
             split_pe_cores: true,
             chart_width: 34,
+            chart_style: "area".into(),
             bar_width: "small".into(),
             mode: "auto".into(),
             top_processes: 8,
@@ -231,6 +235,9 @@ impl Config {
         }
         if !matches!(self.bar_width.as_str(), "small" | "medium" | "large") {
             self.bar_width = "small".into();
+        }
+        if !matches!(self.chart_style.as_str(), "area" | "dots") {
+            self.chart_style = "area".into();
         }
         if !matches!(self.popup_opacity.as_str(), "more" | "system" | "less" | "solid") {
             self.popup_opacity = "system".into();
