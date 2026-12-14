@@ -1,10 +1,11 @@
-//! The settings window: a navigation column on the left, cards of settings on the right, in
-//! the look of the Windows 11 Settings app. Drawn with the same canvas as the strip (DirectWrite
+//! The settings window: a navigation column on the left, rows of settings on the right, in
+//! the Analog look of the panels (a device body, engraved lines, physical keys with LEDs). Drawn with the same canvas as the strip (DirectWrite
 //! text, antialiased shapes) in immediate mode: every paint lays the page out again and records
 //! the clickable areas with what a click does (`Effect`); `App::apply_settings` carries it out,
 //! saves the config and refreshes the strip, so a change is visible at once.
 
 use crate::alerts::Metric;
+use crate::analog::{self, Palette};
 use crate::canvas::{Canvas, Color, FontSpec, FW_NORMAL, FW_SEMIBOLD};
 use crate::config::Config;
 use crate::i18n::{t, tf};
@@ -19,6 +20,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 const W_DIP: f32 = 900.0;
 const H_DIP: f32 = 640.0;
 const NAV_DIP: f32 = 200.0;
+const FW_BOLD: i32 = 700;
 
 /// What a click on a control does.
 pub enum Effect {
@@ -172,6 +174,52 @@ impl Settings {
         Some(hit.effect)
     }
 
+    /// The navigation column: a slightly darker panel with an engraved edge, the app's mark,
+    /// one key per page (the open one raised, its LED lit), the grille and the version. Kept
+    /// out of `paint`: inlined there, x86 instruction selection ran out of memory (rustc 1.99).
+    #[inline(never)]
+    fn draw_nav(&mut self, th: &Theme, pal: &Palette, hover: Option<(i32, i32)>, nav: i32, h: i32) {
+        let nav_bg = pal.body.mix(pal.body_lo, if pal.light { 0.35 } else { 0.6 });
+        self.canvas.fill_rect(0, 0, nav, h, nav_bg);
+        self.canvas.fill_rect(nav - 1, 0, 1, h, pal.hair);
+        self.canvas.fill_rect(nav, 0, 1, h, pal.hair_hi);
+        let nf = FontSpec { px: th.s(13.0), weight: FW_NORMAL, mono: false };
+        let tf = FontSpec { px: th.s(15.0), weight: FW_BOLD, mono: false };
+        // the app's mark, then the name
+        let (ix, iy, is) = (th.s(18.0), th.s(20.0), th.s(24.0));
+        app_mark(&mut self.canvas, ix, iy, is, pal);
+        let name_h = self.canvas.measure_text("Windows Stats", tf).1;
+        self.canvas.draw_text("Windows Stats", ix + is + th.s(10.0), iy + (is - name_h) / 2, tf, th.text);
+        let mut y = th.s(64.0);
+        let item_h = th.s(36.0);
+        for (i, key) in PAGES.iter().enumerate() {
+            let r = RECT { left: th.s(10.0), top: y, right: nav - th.s(10.0), bottom: y + item_h };
+            let hovered = hover.map_or(false, |(mx, my)| mx >= r.left && mx < r.right && my >= r.top && my < r.bottom);
+            let mut dy = 0;
+            if i == self.page {
+                // the open page is a raised key
+                dy = analog::key(&mut self.canvas, (r.left, r.top, r.right - r.left, item_h), th.s(6.0) as f32, false, hovered, pal).1;
+            } else if hovered {
+                self.canvas.fill_round_rect(r.left, r.top, r.right - r.left, item_h, th.s(6.0) as f32, pal.ink.alpha(0.05));
+            }
+            let led_r = th.s(2.5) as f32;
+            analog::led(&mut self.canvas, (r.left + th.s(14.0)) as f32, (y + dy + item_h / 2) as f32, led_r, i == self.page, pal);
+            let label = t(key);
+            let lh = self.canvas.measure_text(&label, nf).1;
+            self.canvas.draw_text(&label, r.left + th.s(26.0), y + dy + (item_h - lh) / 2, nf, th.text);
+            self.hits.push(Hit { rect: r, effect: Effect::Page(i) });
+            y += item_h + th.s(2.0);
+        }
+        // bottom: the speaker grille and the version on an LCD-like label
+        let vf = FontSpec::mono(th.s(10.0), FW_SEMIBOLD);
+        let ver = format!("V{}", crate::about::VERSION);
+        let vh = self.canvas.measure_text(&ver, vf).1;
+        let by = h - th.s(18.0) - vh;
+        let gw = th.s(58.0);
+        analog::grille(&mut self.canvas, th.s(18.0), by, gw, vh + th.s(4.0), th.s(5.0), pal);
+        self.canvas.draw_text(&ver, th.s(18.0) + gw + th.s(10.0), by + th.s(2.0), vf, th.dim);
+    }
+
     /// WM_PAINT: lay the page out with the current config and data, then copy it to the window.
     pub fn paint(&mut self, base: &Theme, cfg: &Config, m: &MetricsData, autostart: bool, update: &crate::update::State) {
         let mut rc = RECT::default();
@@ -185,7 +233,9 @@ impl Settings {
         self.hits.clear();
         let light = th.light;
         let pal = Palette::new(light, th.accent);
-        self.canvas.fill_rect(0, 0, w, h, pal.bg);
+        th.text = pal.ink;
+        th.dim = pal.dim;
+        analog::body(&mut self.canvas, (0, 0, w, h), 0.0, &pal, 255);
 
         // page content, scrolled
         let nav = th.s(NAV_DIP);
@@ -206,32 +256,7 @@ impl Settings {
         self.content_h = ui.y + self.scroll;
 
         // navigation column on top of everything scrolled under it
-        self.canvas.fill_rect(0, 0, nav, h, pal.nav);
-        let nf = FontSpec { px: th.s(13.0), weight: FW_NORMAL, mono: false };
-        let tf = FontSpec { px: th.s(18.0), weight: FW_SEMIBOLD, mono: false };
-        self.canvas.draw_text("Windows Stats", th.s(20.0), th.s(18.0), tf, th.text);
-        let mut y = th.s(64.0);
-        let item_h = th.s(36.0);
-        for (i, key) in PAGES.iter().enumerate() {
-            let r = RECT { left: th.s(8.0), top: y, right: nav - th.s(8.0), bottom: y + item_h };
-            let hovered = hover.map_or(false, |(mx, my)| mx >= r.left && mx < r.right && my >= r.top && my < r.bottom);
-            if i == self.page || hovered {
-                let a = if i == self.page { 0.10 } else { 0.05 };
-                self.canvas.fill_round_rect(r.left, r.top, r.right - r.left, item_h, th.s(5.0) as f32, th.text.alpha(a));
-            }
-            if i == self.page {
-                self.canvas.fill_round_rect(r.left, y + th.s(10.0), th.s(3.0), item_h - th.s(20.0), th.s(1.5) as f32, th.accent);
-            }
-            let label = t(key);
-            let lh = self.canvas.measure_text(&label, nf).1;
-            self.canvas.draw_text(&label, r.left + th.s(14.0), y + (item_h - lh) / 2, nf, th.text);
-            self.hits.push(Hit { rect: r, effect: Effect::Page(i) });
-            y += item_h + th.s(2.0);
-        }
-        let vf = FontSpec { px: th.s(11.0), weight: FW_NORMAL, mono: false };
-        let ver = tf_ver();
-        let vh = self.canvas.measure_text(&ver, vf).1;
-        self.canvas.draw_text(&ver, th.s(20.0), h - vh - th.s(14.0), vf, th.dim);
+        self.draw_nav(&th, &pal, hover, nav, h);
 
         if let Some(dir) = std::env::var_os("WINDOWS_STATS_DEBUG_DUMP") {
             let _ = self.canvas.save_bmp(&std::path::Path::new(&dir).join(format!("settings-{}.bmp", self.page)));
@@ -241,30 +266,6 @@ impl Settings {
             let hdc = BeginPaint(self.hwnd, &mut ps);
             self.canvas.paint_dc(hdc);
             let _ = EndPaint(self.hwnd, &ps);
-        }
-    }
-}
-
-fn tf_ver() -> String {
-    tf("about.version", &[("v", crate::about::VERSION)])
-}
-
-/// Colours of the window, close to the Windows 11 Settings app.
-struct Palette {
-    bg: Color,
-    nav: Color,
-    card: Color,
-    card_border: Color,
-    control: Color,
-    accent: Color,
-}
-
-impl Palette {
-    fn new(light: bool, accent: Color) -> Self {
-        if light {
-            Palette { bg: Color::rgb(0xF3, 0xF3, 0xF3), nav: Color::rgb(0xEE, 0xEE, 0xEE), card: Color::rgb(0xFF, 0xFF, 0xFF), card_border: Color::rgba(0, 0, 0, 22), control: Color::rgba(0, 0, 0, 14), accent }
-        } else {
-            Palette { bg: Color::rgb(0x20, 0x20, 0x20), nav: Color::rgb(0x1B, 0x1B, 0x1B), card: Color::rgb(0x2B, 0x2B, 0x2B), card_border: Color::rgba(255, 255, 255, 14), control: Color::rgba(255, 255, 255, 18), accent }
         }
     }
 }
@@ -298,16 +299,60 @@ impl Ui<'_> {
     }
 
     fn heading(&mut self, text: &str) {
-        let f = self.f(22.0, FW_SEMIBOLD);
+        let f = self.f(24.0, FW_BOLD);
         let (_, h) = self.c.draw_text(text, self.x, self.y, f, self.t.text);
-        self.y += h + self.t.s(14.0);
+        self.y += h + self.t.s(16.0);
     }
 
+    /// An engraved caption in mono capitals over a group of rows.
     fn section(&mut self, text: &str) {
-        self.y += self.t.s(8.0);
-        let f = self.f(13.0, FW_SEMIBOLD);
-        let (_, h) = self.c.draw_text(text, self.x, self.y, f, self.t.text);
-        self.y += h + self.t.s(8.0);
+        self.y += self.t.s(12.0);
+        let f = FontSpec::mono(self.t.s(10.0), FW_SEMIBOLD);
+        let caps = crate::i18n::upper(text);
+        let h = self.c.measure_text(&caps, f).1;
+        // three short accent bars in front, like the ones on the app's mark
+        let (bar, gap) = (self.t.s(2.0).max(1), self.t.s(1.5).max(1));
+        let foot = self.y + (h + self.t.s(8.0)) / 2;
+        for (k, dip) in [5.0f32, 8.0, 6.5].into_iter().enumerate() {
+            let bh = self.t.s(dip);
+            self.c.fill_rect(self.x + k as i32 * (bar + gap), foot - bh, bar, bh, self.pal.cell);
+        }
+        self.c.draw_text(&caps, self.x + 3 * (bar + gap) + self.t.s(5.0), self.y, f, self.t.dim);
+        self.y += h + self.t.s(6.0);
+    }
+
+    /// LCD glass across the column: an optional caption in glowing capitals over a line of
+    /// text, with `art` px kept free on the left for a picture. Returns the glass rectangle.
+    #[inline(never)]
+    fn lcd(&mut self, head: Option<&str>, text: &str, art: i32) -> (i32, i32, i32, i32) {
+        let hf = FontSpec::mono(self.t.s(11.0), FW_SEMIBOLD);
+        let tf = FontSpec::mono(self.t.s(11.0), FW_NORMAL);
+        let (pad, ring) = (self.t.s(14.0), self.t.s(3.0));
+        let tx = self.x + ring + pad + art;
+        let avail = self.x + self.w - ring - pad - tx;
+        let head = head.map(crate::i18n::upper);
+        let lines = wrap(self.c, text, tf, avail);
+        let lh = self.c.measure_text("Ag", tf).1;
+        let head_h = if head.is_some() { self.c.measure_text("Ag", hf).1 + self.t.s(3.0) } else { 0 };
+        let text_h = head_h + lh * lines.len() as i32;
+        let min_h = if art > 0 { art + ring * 2 } else { 0 };
+        let h = (text_h + pad * 2).max(min_h);
+        let (x, y, w) = (self.x, self.y, self.w);
+        analog::well(self.c, x, y, w, h, self.t.s(11.0) as f32, self.pal);
+        let glass = (x + ring, y + ring, w - ring * 2, h - ring * 2);
+        analog::glass(self.c, glass.0, glass.1, glass.2, glass.3, self.t.s(8.0) as f32);
+        let mut ty = y + (h - text_h) / 2;
+        if let Some(head) = head {
+            self.c.draw_text(&head, tx, ty, hf, self.pal.lcd_text);
+            ty += head_h;
+        }
+        let ink = if head_h > 0 { self.pal.cell.alpha(0.85) } else { self.pal.lcd_text };
+        for line in lines {
+            self.c.draw_text(&line, tx, ty, tf, ink);
+            ty += lh;
+        }
+        self.y += h + self.t.s(14.0);
+        glass
     }
 
     fn note(&mut self, text: &str) {
@@ -329,17 +374,16 @@ impl Ui<'_> {
     /// A row with `control_w` px kept free on the right for the text, and `extra_h` px more
     /// height below the text (a second line of controls); the text sits at the top then.
     fn row_ex(&mut self, title: &str, desc: &str, control_w: i32, extra_h: i32) -> (i32, i32) {
-        let tf = self.f(13.0, FW_NORMAL);
+        let tf = self.f(13.5, FW_SEMIBOLD);
         let df = self.f(11.5, FW_NORMAL);
-        let pad = self.t.s(16.0);
+        let pad = self.t.s(14.0);
         let text_w = self.w - pad * 2 - control_w;
         let th = self.c.measure_text(title, tf).1;
         let dlines = if desc.is_empty() { Vec::new() } else { wrap(self.c, desc, df, text_w) };
         let dh = self.c.measure_text("X", df).1;
-        let h = (pad * 2 + th + dh * dlines.len() as i32).max(self.t.s(64.0)) + extra_h;
-        let r = self.t.s(6.0) as f32;
-        self.c.fill_round_rect(self.x, self.y, self.w, h, r, self.pal.card);
-        self.c.stroke_round_rect_r(self.x, self.y, self.w, h, r, self.pal.card_border);
+        let h = (pad * 2 + th + dh * dlines.len() as i32).max(self.t.s(58.0)) + extra_h;
+        // rows are not cards: an engraved line closes each one
+        analog::hair(self.c, self.x, self.y + h, self.w, self.t.s(2.0), self.pal);
         let text_h = th + dh * dlines.len() as i32;
         let mut ty = if extra_h > 0 { self.y + pad } else { self.y + (h - text_h) / 2 };
         self.c.draw_text_clipped(title, self.x + pad, ty, text_w, tf, self.t.text);
@@ -361,67 +405,117 @@ impl Ui<'_> {
         let rad = thh as f32 / 2.0;
         let r = RECT { left: x - self.t.s(8.0), top: row.0, right: self.x + self.w, bottom: row.0 + row.1 };
         let hov = self.hovered(&r);
-        if on {
-            self.c.fill_round_rect(x, y, tw, thh, rad, if hov { lighten(self.pal.accent) } else { self.pal.accent });
-            self.c.fill_circle((x + tw) as f32 - rad, y as f32 + rad, rad - self.t.s(4.0) as f32, Color::rgb(255, 255, 255));
-        } else {
-            self.c.stroke_round_rect_r(x, y, tw, thh, rad, self.t.dim);
-            if hov {
-                self.c.fill_round_rect(x, y, tw, thh, rad, self.pal.control);
-            }
-            self.c.fill_circle(x as f32 + rad, y as f32 + rad, rad - self.t.s(5.0) as f32, self.t.dim);
-        }
-        let label = t(if on { "settings.on" } else { "settings.off" });
-        let f = self.f(12.5, FW_NORMAL);
+        // a sunk track (accent when on) and a raised knob
+        let p = self.pal;
+        let track = if on { if hov { p.cell_hi } else { p.cell } } else if hov { p.key_lo.mix(p.ink, 0.08) } else { p.key_lo };
+        self.c.fill_round_rect(x, y, tw, thh, rad, track);
+        self.c.stroke_round_rect_r(x, y, tw, thh, rad, p.edge.alpha(0.6));
+        let kr = rad - self.t.s(2.5) as f32;
+        let kx = if on { (x + tw) as f32 - rad } else { x as f32 + rad };
+        self.c.fill_circle(kx, y as f32 + rad + 1.0, kr, Color::rgb(0, 0, 0).alpha(0.18));
+        self.c.fill_circle(kx, y as f32 + rad, kr, if p.light { Color::rgb(0xFB, 0xFB, 0xF9) } else { p.key.mix(Color::rgb(255, 255, 255), 0.35) });
+        let label = crate::i18n::upper(&t(if on { "settings.on" } else { "settings.off" }));
+        let f = FontSpec::mono(self.t.s(10.0), FW_SEMIBOLD);
         let (lw, lh) = self.c.measure_text(&label, f);
-        self.c.draw_text(&label, x - self.t.s(10.0) - lw, y + (thh - lh) / 2, f, self.t.text);
+        self.c.draw_text(&label, x - self.t.s(10.0) - lw, y + (thh - lh) / 2, f, self.t.dim);
         self.hit(r, e);
     }
 
     /// Segmented choice at the right end of a row; `effects[i]` runs when option i is clicked.
     fn segmented(&mut self, row: (i32, i32), options: &[String], selected: Option<usize>, effects: Vec<Effect>) {
-        let f = self.f(12.5, FW_NORMAL);
-        let pad = self.t.s(12.0);
+        // a group of physical keys; the chosen one is pressed and its LED is lit
+        let f = self.f(12.0, FW_SEMIBOLD);
+        let pad = self.t.s(11.0);
+        let led = self.t.s(10.0);
+        let gap = self.t.s(6.0);
         let hh = self.t.s(30.0);
-        let widths: Vec<i32> = options.iter().map(|o| self.c.measure_text(o, f).0 + pad * 2).collect();
-        let total: i32 = widths.iter().sum();
-        let mut x = self.x + self.w - self.t.s(16.0) - total;
+        let widths: Vec<i32> = options.iter().map(|o| self.c.measure_text(o, f).0 + pad * 2 + led).collect();
+        let total: i32 = widths.iter().sum::<i32>() + gap * (options.len() as i32 - 1).max(0);
+        let mut x = self.x + self.w - self.t.s(4.0) - total;
         let y = row.0 + (row.1 - hh) / 2;
-        let rad = self.t.s(5.0) as f32;
-        self.c.fill_round_rect(x, y, total, hh, rad, self.pal.control);
+        let rad = self.t.s(6.0) as f32;
         for (i, (o, e)) in options.iter().zip(effects).enumerate() {
             let r = RECT { left: x, top: y, right: x + widths[i], bottom: y + hh };
             let on = selected == Some(i);
-            if on {
-                self.c.fill_round_rect(x + 2, y + 2, widths[i] - 4, hh - 4, rad - 1.0, self.pal.accent);
-            } else if self.hovered(&r) {
-                self.c.fill_round_rect(x + 2, y + 2, widths[i] - 4, hh - 4, rad - 1.0, self.pal.control);
-            }
+            let hov = self.hovered(&r);
+            let (ink, dy) = analog::key(self.c, (x, y, widths[i], hh), rad, on, hov, self.pal);
             let (tw, th) = self.c.measure_text(o, f);
-            self.c.draw_text(o, x + (widths[i] - tw) / 2, y + (hh - th) / 2, f, if on { Color::rgb(255, 255, 255) } else { self.t.text });
+            // only the chosen key shows its LED; the others centre their label on the whole face
+            let tx = if on {
+                let lr = self.t.s(2.5) as f32;
+                analog::led(self.c, (x + pad) as f32 + lr, (y + dy + hh / 2) as f32, lr, true, self.pal);
+                x + pad + led + (widths[i] - pad * 2 - led - tw) / 2
+            } else {
+                x + (widths[i] - tw) / 2
+            };
+            self.c.draw_text(o, tx, y + dy + (hh - th) / 2, f, ink);
             self.hit(r, e);
-            x += widths[i];
+            x += widths[i] + gap;
         }
     }
 
     /// A push button; `right` = at the right end of a row, else at the cursor (`self.y`) left.
     fn button(&mut self, row: Option<(i32, i32)>, label: &str, e: Effect) -> RECT {
-        let f = self.f(12.5, FW_NORMAL);
-        let (tw, th) = self.c.measure_text(label, f);
-        let (bw, bh) = (tw + self.t.s(28.0), self.t.s(30.0));
+        self.button_ex(row, label, e, false)
+    }
+
+    /// The button a page leads with, in the accent colour.
+    fn lead_button(&mut self, row: (i32, i32), label: &str, e: Effect) -> RECT {
+        self.button_ex(Some(row), label, e, true)
+    }
+
+    fn button_size(&mut self, label: &str) -> (i32, i32) {
+        let tw = self.c.measure_text(label, self.f(12.0, FW_SEMIBOLD)).0;
+        (tw + self.t.s(28.0), self.t.s(30.0))
+    }
+
+    fn button_ex(&mut self, row: Option<(i32, i32)>, label: &str, e: Effect, lead: bool) -> RECT {
+        let (bw, bh) = self.button_size(label);
         let (x, y) = match row {
-            Some(r) => (self.x + self.w - self.t.s(16.0) - bw, r.0 + (r.1 - bh) / 2),
+            Some(r) => (self.x + self.w - self.t.s(4.0) - bw, r.0 + (r.1 - bh) / 2),
             None => (self.x, self.y),
         };
-        let r = RECT { left: x, top: y, right: x + bw, bottom: y + bh };
-        let rad = self.t.s(5.0) as f32;
-        self.c.fill_round_rect(x, y, bw, bh, rad, if self.hovered(&r) { self.t.text.alpha(0.14) } else { self.pal.control });
-        self.c.stroke_round_rect_r(x, y, bw, bh, rad, self.pal.card_border);
-        self.c.draw_text(label, x + (bw - tw) / 2, y + (bh - th) / 2, f, self.t.text);
-        self.hit(r, e);
+        let r = self.key_at(x, y, label, e, lead);
         if row.is_none() {
             self.y += bh + self.t.s(8.0);
         }
+        r
+    }
+
+    /// Buttons side by side at the cursor, wrapping when the column is full.
+    #[inline(never)]
+    fn buttons(&mut self, items: Vec<(String, Effect)>) {
+        let gap = self.t.s(8.0);
+        let mut x = self.x;
+        let mut bh = 0;
+        for (label, e) in items {
+            let (bw, h) = self.button_size(&label);
+            if x > self.x && x + bw > self.x + self.w {
+                x = self.x;
+                self.y += h + gap;
+            }
+            self.key_at(x, self.y, &label, e, false);
+            x += bw + gap;
+            bh = h;
+        }
+        self.y += bh + self.t.s(12.0);
+    }
+
+    #[inline(never)]
+    fn key_at(&mut self, x: i32, y: i32, label: &str, e: Effect, lead: bool) -> RECT {
+        let f = self.f(12.0, FW_SEMIBOLD);
+        let (tw, th) = self.c.measure_text(label, f);
+        let (bw, bh) = self.button_size(label);
+        let r = RECT { left: x, top: y, right: x + bw, bottom: y + bh };
+        let hov = self.hovered(&r);
+        let rad = self.t.s(6.0) as f32;
+        let (ink, dy) = if lead {
+            analog::accent_key(self.c, (x, y, bw, bh), rad, hov, self.pal)
+        } else {
+            analog::key(self.c, (x, y, bw, bh), rad, false, hov, self.pal)
+        };
+        self.c.draw_text(label, x + (bw - tw) / 2, y + dy + (bh - th) / 2, f, ink);
+        self.hit(r, e);
         r
     }
 
@@ -432,43 +526,48 @@ impl Ui<'_> {
 
     /// `stepper` with a value field `value_dip` wide and its own button symbols.
     fn stepper_w(&mut self, row: (i32, i32), right_offset: i32, value_dip: f32, symbols: (&str, &str), value: &str, minus: Effect, plus: Effect) {
-        let f = self.f(12.5, FW_NORMAL);
-        let bw = self.t.s(30.0);
+        // two small keys with the value between them in the mono face
+        let f = self.f(12.5, FW_SEMIBOLD);
+        let vf = FontSpec::mono(self.t.s(11.5), FW_SEMIBOLD);
+        let bw = self.t.s(28.0);
         let vw = self.t.s(value_dip);
         let total = bw * 2 + vw;
-        let x = self.x + self.w - self.t.s(16.0) - total - right_offset;
+        let x = self.x + self.w - self.t.s(4.0) - total - right_offset;
         let y = row.0 + (row.1 - bw) / 2;
-        let rad = self.t.s(5.0) as f32;
-        self.c.fill_round_rect(x, y, total, bw, rad, self.pal.control);
+        let rad = self.t.s(6.0) as f32;
         for (i, (sym, e)) in [(symbols.0, minus), (symbols.1, plus)].into_iter().enumerate() {
             let bx = if i == 0 { x } else { x + bw + vw };
             let r = RECT { left: bx, top: y, right: bx + bw, bottom: y + bw };
-            if self.hovered(&r) {
-                self.c.fill_round_rect(bx + 2, y + 2, bw - 4, bw - 4, rad - 1.0, self.t.text.alpha(0.12));
-            }
+            let hov = self.hovered(&r);
+            let (ink, dy) = analog::key(self.c, (bx, y, bw, bw), rad, false, hov, self.pal);
             let (sw, sh) = self.c.measure_text(sym, f);
-            self.c.draw_text(sym, bx + (bw - sw) / 2, y + (bw - sh) / 2, f, self.t.text);
+            self.c.draw_text(sym, bx + (bw - sw) / 2, y + dy + (bw - sh) / 2, f, ink);
             self.hit(r, e);
         }
-        let (tw, th) = self.c.measure_text(value, f);
-        self.c.draw_text(value, x + bw + (vw - tw) / 2, y + (bw - th) / 2, f, self.t.text);
+        let (tw, th) = self.c.measure_text(value, vf);
+        self.c.draw_text(value, x + bw + (vw - tw) / 2, y + (bw - th) / 2, vf, self.t.text);
     }
 
     /// Colour squares at the right end of a row.
     fn swatches(&mut self, row: (i32, i32), current: &str) {
+        // round buttons with a light top; the chosen one wears a dark ring
         let s = self.t.s(22.0);
-        let gap = self.t.s(6.0);
+        let gap = self.t.s(7.0);
         let n = crate::widgets::PALETTE.len() as i32;
-        let mut x = self.x + self.w - self.t.s(16.0) - n * s - (n - 1) * gap;
+        let mut x = self.x + self.w - self.t.s(4.0) - n * s - (n - 1) * gap;
         let y = row.0 + (row.1 - s) / 2;
+        let tau = std::f32::consts::PI * 2.0;
         for (name, title, c) in crate::widgets::PALETTE {
             let col = crate::widgets::named_color(name).unwrap_or(*c);
             let r = RECT { left: x, top: y, right: x + s, bottom: y + s };
-            self.c.fill_round_rect(x, y, s, s, self.t.s(5.0) as f32, col);
-            self.c.stroke_round_rect_r(x, y, s, s, self.t.s(5.0) as f32, self.t.dim.alpha(0.5));
+            let (cx, cy, rad) = (x as f32 + s as f32 / 2.0, y as f32 + s as f32 / 2.0, s as f32 / 2.0);
+            self.c.fill_circle(cx, cy + 1.0, rad, Color::rgb(0, 0, 0).alpha(0.16));
+            self.c.fill_circle(cx, cy, rad, col);
+            self.c.fill_circle(cx, cy - rad * 0.35, rad * 0.55, Color::rgb(255, 255, 255).alpha(0.16));
+            self.c.stroke_arc(cx, cy, rad - 0.5, 1.0, 0.0, tau, self.pal.edge.alpha(0.5));
             if *name == current || self.hovered(&r) {
-                let o = self.t.s(3.0);
-                self.c.stroke_round_rect_r(x - o, y - o, s + o * 2, s + o * 2, self.t.s(7.0) as f32, self.t.text);
+                let a = if *name == current { 1.0 } else { 0.45 };
+                self.c.stroke_arc(cx, cy, rad + self.t.s(3.0) as f32, self.t.s(2.0) as f32, 0.0, tau, self.pal.ink.alpha(a));
             }
             let n = name.to_string();
             let _ = title;
@@ -478,11 +577,20 @@ impl Ui<'_> {
     }
 }
 
-fn lighten(c: Color) -> Color {
-    Color::rgba(c.r + (255 - c.r) / 5, c.g + (255 - c.g) / 5, c.b + (255 - c.b) / 5, c.a)
+/// Word-wrap `text` to `max_w` pixels.
+/// The app's mark: three dark bars on an accent tile `size` px square.
+fn app_mark(c: &mut Canvas, x: i32, y: i32, size: i32, pal: &Palette) {
+    let u = size as f32 / 24.0;
+    let px = |v: f32| (v * u).round() as i32;
+    c.fill_round_rect(x, y, size, size, 6.0 * u, pal.cell);
+    let bar = px(3.0).max(1);
+    for (k, f) in [0.45f32, 0.75, 0.6].into_iter().enumerate() {
+        let bh = (size as f32 * f * 0.62).round() as i32;
+        let bx = x + px(6.0) + k as i32 * (bar + px(1.5));
+        c.fill_rect(bx, y + size - px(6.0) - bh, bar, bh, Color::rgb(0x1B, 0x1C, 0x1C).alpha(0.85));
+    }
 }
 
-/// Word-wrap `text` to `max_w` pixels.
 fn wrap(c: &mut Canvas, text: &str, f: FontSpec, max_w: i32) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
@@ -646,12 +754,11 @@ fn page_widgets(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
             ("\u{2191}", i > 0, cfg_fx(move |c| if i > 0 && i < c.widgets.len() { c.widgets.swap(i, i - 1) })),
         ] {
             let rr = RECT { left: x, top: y + (h - bw) / 2, right: x + bw, bottom: y + (h + bw) / 2 };
-            let rad = ui.t.s(5.0) as f32;
             let hov = ui.hovered(&rr) && enabled;
-            ui.c.fill_round_rect(rr.left, rr.top, bw, bw, rad, if hov { ui.t.text.alpha(0.14) } else { ui.pal.control });
+            let (ink, dy) = analog::key(ui.c, (rr.left, rr.top, bw, bw), ui.t.s(6.0) as f32, false, hov, ui.pal);
             let f = ui.f(13.0, FW_NORMAL);
             let (sw, sh) = ui.c.measure_text(sym, f);
-            ui.c.draw_text(sym, x + (bw - sw) / 2, rr.top + (bw - sh) / 2, f, if enabled { ui.t.text } else { ui.t.dim.alpha(0.4) });
+            ui.c.draw_text(sym, x + (bw - sw) / 2, rr.top + dy + (bw - sh) / 2, f, if enabled { ink } else { ink.alpha(0.3) });
             if enabled {
                 ui.hit(rr, e);
             }
@@ -806,13 +913,17 @@ fn page_ai(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
     }
     let recent = crate::aiwatch::recent(10);
     if recent.is_empty() {
-        ui.note(&t(if on {
+        let text = t(if on {
             "ai.none_yet"
         } else if cfg.ai_watch.is_none() {
             "ai.none_unasked"
         } else {
             "ai.none_off"
-        }));
+        });
+        // Tuş asleep on a little LCD
+        let sprite = crate::widgets::mascot::Sprite::asleep(ui.t.scale);
+        let (gx, gy, _, gh) = ui.lcd(None, &text, sprite.w + ui.t.s(8.0));
+        sprite.paint(ui.c, gx + ui.t.s(12.0), gy + (gh - sprite.h) / 2);
     } else {
         for s in &recent {
             ui.row(&format!("{} \u{00B7} {}", crate::aiwatch::when(s.start), crate::aiwatch::title(s)), &crate::aiwatch::summary(s));
@@ -843,30 +954,56 @@ fn page_privacy(ui: &mut Ui, cfg: &Config) {
     ui.toggle(r, on, cfg_fx(move |c| c.history = !on));
     ui.section(&t("settings.files"));
     let dir = crate::util::config_dir();
-    ui.button(None, &t("settings.open_folder"), Effect::Open(dir.display().to_string()));
-    ui.button(None, &t("settings.open_history"), Effect::Open(crate::history::dir().display().to_string()));
-    ui.button(None, &t("menu.open_config"), Effect::Open(Config::path().display().to_string()));
-    ui.button(None, &t("settings.open_log"), Effect::Open(crate::util::log_path().display().to_string()));
+    ui.buttons(vec![
+        (t("settings.open_folder"), Effect::Open(dir.display().to_string())),
+        (t("settings.open_history"), Effect::Open(crate::history::dir().display().to_string())),
+        (t("menu.open_config"), Effect::Open(Config::path().display().to_string())),
+        (t("settings.open_log"), Effect::Open(crate::util::log_path().display().to_string())),
+    ]);
 }
 
+#[inline(never)]
 fn page_about(ui: &mut Ui, update: &crate::update::State) {
-    ui.heading(&t("settings.page_about"));
-    let f = ui.f(13.0, FW_NORMAL);
-    for line in [tf_ver(), tf("about.based_on", &[("author", crate::about::UPSTREAM_AUTHOR)]), t("settings.inspired")] {
-        let (_, h) = ui.c.draw_text(&line, ui.x, ui.y, f, ui.t.text);
-        ui.y += h + ui.t.s(4.0);
+    about_header(ui);
+    let f = ui.f(12.0, FW_NORMAL);
+    for text in [tf("about.based_on", &[("author", crate::about::UPSTREAM_AUTHOR)]), t("settings.inspired")] {
+        for line in wrap(ui.c, &text, f, ui.w) {
+            let (_, h) = ui.c.draw_text(&line, ui.x, ui.y, f, ui.t.dim);
+            ui.y += h;
+        }
+        ui.y += ui.t.s(2.0);
     }
-    ui.y += ui.t.s(12.0);
+    ui.y += ui.t.s(8.0);
     update_section(ui, update);
     ui.y += ui.t.s(8.0);
     let dir = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf()));
     let local = |name: &str| dir.as_ref().map(|d| d.join(name)).filter(|p| p.exists()).map(|p| p.display().to_string());
-    ui.button(None, &t("about.license"), Effect::Open(local("LICENSE.txt").unwrap_or_else(|| crate::about::UPSTREAM_LICENSE_URL.to_string())));
+    let mut links = vec![(t("about.license"), Effect::Open(local("LICENSE.txt").unwrap_or_else(|| crate::about::UPSTREAM_LICENSE_URL.to_string())))];
     if let Some(p) = local("THIRD-PARTY-NOTICES.txt") {
-        ui.button(None, &t("settings.notices"), Effect::Open(p));
+        links.push((t("settings.notices"), Effect::Open(p)));
     }
-    ui.button(None, "github.com/mgvs/winstats", Effect::Open(crate::about::UPSTREAM_URL.to_string()));
-    ui.button(None, "github.com/exelban/stats", Effect::Open("https://github.com/exelban/stats".to_string()));
+    links.push(("github.com/mgvs/winstats".into(), Effect::Open(crate::about::UPSTREAM_URL.to_string())));
+    links.push(("github.com/exelban/stats".into(), Effect::Open("https://github.com/exelban/stats".to_string())));
+    ui.buttons(links);
+}
+
+/// Settings > About: the app's mark, its name and the version on a small LCD.
+#[inline(never)]
+fn about_header(ui: &mut Ui) {
+    let tile = ui.t.s(52.0);
+    app_mark(ui.c, ui.x, ui.y, tile, ui.pal);
+    let nx = ui.x + tile + ui.t.s(16.0);
+    let nf = ui.f(26.0, FW_BOLD);
+    let (_, nh) = ui.c.draw_text("Windows Stats", nx, ui.y - ui.t.s(4.0), nf, ui.t.text);
+    let pitch = ui.t.s(3.0).max(3);
+    let ver = crate::about::VERSION;
+    let (pad, ring) = (ui.t.s(7.0), ui.t.s(2.0));
+    let (bw, bh) = (analog::dot_width(ver, pitch) + pad * 2 + ring * 2, pitch * 7 + pad * 2 + ring * 2);
+    let by = ui.y - ui.t.s(4.0) + nh;
+    analog::well(ui.c, nx, by, bw, bh, ui.t.s(6.0) as f32, ui.pal);
+    analog::glass(ui.c, nx + ring, by + ring, bw - ring * 2, bh - ring * 2, ui.t.s(4.0) as f32);
+    analog::dot_text(ui.c, ver, nx + ring + pad, by + ring + pad, pitch, ui.pal);
+    ui.y += tile.max(by + bh - ui.y) + ui.t.s(18.0);
 }
 
 /// Settings > About: the update status in a card, with the action that fits it.
@@ -876,7 +1013,7 @@ fn update_section(ui: &mut Ui, update: &crate::update::State) {
     match update {
         State::Idle => {
             let r = ui.row(&t("update.idle"), &t("update.idle_desc"));
-            ui.button(Some(r), &t("update.check"), Effect::UpdateCheck);
+            ui.lead_button(r, &t("update.check"), Effect::UpdateCheck);
         }
         State::Checking => {
             ui.row(&t("update.checking"), "");
@@ -889,7 +1026,7 @@ fn update_section(ui: &mut Ui, update: &crate::update::State) {
             let title = tf("update.available", &[("version", &rel.name)]);
             if crate::update::can_install() {
                 let r = ui.row(&title, &t("update.available_desc"));
-                ui.button(Some(r), &tf("update.install", &[("version", &rel.name)]), Effect::UpdateInstall);
+                ui.lead_button(r, &tf("update.install", &[("version", &rel.name)]), Effect::UpdateInstall);
             } else {
                 let r = ui.row(&title, &t("update.portable"));
                 ui.button(Some(r), &t("update.download_page"), Effect::Open(rel.page.clone()));
@@ -945,9 +1082,12 @@ fn page_sensors(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
     } else {
         status
     };
-    ui.row(&t("settings.status"), &text);
+    ui.y += ui.t.s(4.0);
+    ui.lcd(Some(&t("settings.status")), &text, 0);
     ui.section(&t("popup.why_missing"));
     ui.note(&t("settings.pawnio_long"));
-    ui.button(None, &t("settings.pawnio_site"), Effect::Open("https://pawnio.eu".to_string()));
-    ui.button(None, "LibreHardwareMonitor (MPL-2.0)", Effect::Open("https://github.com/LibreHardwareMonitor/LibreHardwareMonitor".to_string()));
+    ui.buttons(vec![
+        (t("settings.pawnio_site"), Effect::Open("https://pawnio.eu".to_string())),
+        ("LibreHardwareMonitor (MPL-2.0)".into(), Effect::Open("https://github.com/LibreHardwareMonitor/LibreHardwareMonitor".to_string())),
+    ]);
 }
