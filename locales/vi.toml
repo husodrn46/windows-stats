@@ -364,7 +364,7 @@ next = "Thiết bị tiếp theo ›"
 
 [news]
 title = "Có gì mới trong Windows Stats {version}"
-body = "Giao diện dịu mắt hơn: một màu nhấn duy nhất, nhãn dễ đọc trên thanh, mức tải trong tiêu đề bảng điều khiển và các tab Hiện tại | 24 giờ qua. Thẻ cho biết điều gì đã xảy ra và có các nút cho biết chúng dẫn tới đâu."
+body = "Giờ đây biểu đồ có thể vẽ bằng chấm, như một màn hình LCD nhỏ: Cài đặt > Giao diện > Kiểu biểu đồ. Bảng Pin liệt kê các phụ kiện Bluetooth báo mức pin, và có thể đưa tối đa hai phụ kiện lên thanh."
 
 [stability]
 count = "Số lần khởi động lại bất ngờ trong 30 ngày: {n}."

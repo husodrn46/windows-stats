@@ -15,7 +15,7 @@ Inspired by [Stats](https://github.com/exelban/stats) for macOS and built on
   modules, physical disks (SSD/HDD, temperature), drives, network adapters (Wi-Fi network, IP, MAC,
   link speed), battery, sensors.
 - **Settings window** (right click > Settings…): widgets and their order, colours, theme
-  (system / dark / light), text and chart sizes, update interval (0.5 / 1 / 2 / 5 s), position,
+  (system / dark / light), text and chart sizes, chart style (area or dots), update interval (0.5 / 1 / 2 / 5 s), position,
   start with Windows, threshold notifications, sensors, privacy.
 - **Bluetooth accessory batteries**: the Battery panel lists connected Bluetooth devices whose
   battery level Windows reports; pin up to two to the strip in Settings > Widgets. No vendor
@@ -63,6 +63,10 @@ are redacted in the detail panels; the covered areas are marked `[gizlendi]` (hi
 **Taskbar strip**
 
 ![Windows Stats strip showing CPU, memory, network and disk activity](docs/images/strip.png)
+
+With **Chart style: Dots** (Settings > Appearance) the history charts look like a small LCD:
+
+![A strip with CPU, memory, network and disk history charts drawn as dots](docs/images/strip-dots.png)
 
 | CPU | Memory |
 |---|---|

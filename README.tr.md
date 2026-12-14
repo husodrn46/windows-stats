@@ -19,7 +19,7 @@ geliştirilmiştir.
   çekirdekler ve frekanslar, bellek modülleri, fiziksel diskler (SSD/HDD, sıcaklık), sürücüler, ağ
   bağdaştırıcıları (Wi-Fi ağı, IP, MAC, hız), pil, sensörler.
 - **Ayarlar penceresi** (sağ tık > Ayarlar…): widget seçimi ve sıralaması, renkler, tema
-  (sistem/koyu/açık), yazı ve grafik boyutları, güncelleme aralığı (0,5 / 1 / 2 / 5 sn), konum,
+  (sistem/koyu/açık), yazı ve grafik boyutları, grafik biçimi (alan ya da noktalı), güncelleme aralığı (0,5 / 1 / 2 / 5 sn), konum,
   Windows ile başlatma, eşik bildirimleri, sensörler, gizlilik.
 - **Bluetooth aksesuar pilleri**: Windows'un pil yüzdesini bildirdiği bağlı Bluetooth cihazlar Pil
   panelinde görünür; Ayarlar > Widget'lar'dan en fazla ikisini şeride sabitleyebilirsiniz. Üretici
@@ -62,6 +62,10 @@ bağdaştırıcı bilgileri ve sürücü etiketleri gizlendi; kapatılan alanlar
 **Görev çubuğu şeridi**
 
 ![CPU, bellek, ağ ve disk etkinliğini gösteren Windows Stats şeridi](docs/images/strip.png)
+
+**Grafik biçimi: Noktalı** (Ayarlar > Görünüm) seçildiğinde geçmiş grafikleri küçük bir LCD ekran gibi görünür:
+
+![İşlemci, bellek, ağ ve disk geçmiş grafikleri noktalı çizilmiş bir şerit](docs/images/strip-dots.png)
 
 | İşlemci | Bellek |
 |---|---|

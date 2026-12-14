@@ -364,7 +364,7 @@ next = "Kiti įrenginiai ›"
 
 [news]
 title = "Kas naujo Windows Stats {version}"
-body = "Ramesnė išvaizda: viena akcento spalva, juostoje gerai įskaitomi užrašai, apkrova skydelių pavadinimuose ir skirtukai Dabar | Paskutinės 24 valandos. Kortelėse parašyta, kas įvyko, o mygtukai rodo, kur jie nuveda."
+body = "Diagramas dabar galima piešti taškais, kaip mažame LCD ekrane: Parametrai > Išvaizda > Diagramų stilius. Baterijos skydelyje rodomi „Bluetooth“ priedai, pranešantys savo baterijos lygį; juostoje galima rodyti iki dviejų."
 
 [stability]
 count = "Netikėtų paleidimų iš naujo per 30 dienų: {n}."

@@ -364,7 +364,7 @@ next = "Perangkat berikutnya ›"
 
 [news]
 title = "Yang baru di Windows Stats {version}"
-body = "Tampilan yang lebih tenang: satu warna aksen, label yang mudah dibaca di bilah, beban di judul panel, dan tab Sekarang | 24 jam terakhir. Kartu menjelaskan apa yang terjadi dan memiliki tombol yang menunjukkan ke mana tombol itu mengarah."
+body = "Grafik kini dapat digambar sebagai titik, seperti layar LCD kecil: Pengaturan > Tampilan > Gaya grafik. Panel Baterai menampilkan aksesori Bluetooth yang melaporkan baterainya, dan hingga dua dapat ditampilkan di strip."
 
 [stability]
 count = "Mulai ulang tak terduga dalam 30 hari: {n}."

@@ -365,7 +365,7 @@ next = "Next devices ›"
 
 [news]
 title = "New in Windows Stats {version}"
-body = "A calmer look: one accent colour, captions you can read on the strip, the load in the panel titles and Now | Last 24 hours tabs. Cards say what happened and have buttons that say where they lead."
+body = "Charts can now be drawn as dots, like a small LCD: Settings > Appearance > Chart style. The Battery panel lists Bluetooth accessories that report their battery, and up to two can go on the strip."
 
 [stability]
 count = "Unexpected restarts in 30 days: {n}."

@@ -56,7 +56,7 @@ pub fn parse_version(s: &str) -> Option<Version> {
 }
 
 /// The release whose additions the one-time "what's new" card describes.
-pub const NEWS: Version = (0, 2, 0);
+pub const NEWS: Version = (0, 2, 2);
 
 /// Show the "what's new" card: an install that last ran a version older than `NEWS` (or one
 /// from before versions were remembered) now runs `NEWS` or later. Never on a first run.
@@ -542,17 +542,17 @@ mod tests {
 
     #[test]
     fn news_card_once_after_updating_to_the_release_with_news() {
-        // updated from 0.1.9 (or from 0.1.7, which had no record of the version it ran)
-        assert!(news_due(false, "0.1.9", (0, 2, 0)));
-        assert!(news_due(false, "", (0, 2, 0)));
-        // shown once: the next start remembers 0.2.0
-        assert!(!news_due(false, "0.2.0", (0, 2, 0)));
-        // a later version does not repeat it; skipping 0.2.0 still shows it
-        assert!(!news_due(false, "0.2.0", (0, 2, 1)));
-        assert!(news_due(false, "0.1.9", (0, 2, 1)));
+        // updated from 0.2.1 (or from 0.1.7, which had no record of the version it ran)
+        assert!(news_due(false, "0.2.1", (0, 2, 2)));
+        assert!(news_due(false, "", (0, 2, 2)));
+        // shown once: the next start remembers 0.2.2
+        assert!(!news_due(false, "0.2.2", (0, 2, 2)));
+        // a later version does not repeat it; skipping 0.2.2 still shows it
+        assert!(!news_due(false, "0.2.2", (0, 2, 3)));
+        assert!(news_due(false, "0.2.1", (0, 2, 3)));
         // never on a first run, never before the release itself
-        assert!(!news_due(true, "", (0, 2, 0)));
-        assert!(!news_due(false, "0.1.8", (0, 1, 9)));
+        assert!(!news_due(true, "", (0, 2, 2)));
+        assert!(!news_due(false, "0.2.0", (0, 2, 1)));
     }
 
     fn release_json(tag: &str, name: &str, url: &str, digest: &str, draft: bool, size: u64) -> String {

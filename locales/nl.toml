@@ -364,7 +364,7 @@ next = "Volgende apparaten ›"
 
 [news]
 title = "Nieuw in Windows Stats {version}"
-body = "Een rustiger uiterlijk: één accentkleur, leesbare labels op de balk, de belasting in de paneeltitels en de tabbladen Nu | Afgelopen 24 uur. Meldingen vertellen wat er is gebeurd en hebben knoppen die laten zien waar ze naartoe leiden."
+body = "Grafieken kunnen nu als stippen worden getekend, zoals op een klein lcd-scherm: Instellingen > Weergave > Grafiekstijl. Het batterijpaneel toont Bluetooth-accessoires die hun batterijniveau doorgeven, en er kunnen er maximaal twee op de balk."
 
 [stability]
 count = "Onverwachte herstarts in 30 dagen: {n}."

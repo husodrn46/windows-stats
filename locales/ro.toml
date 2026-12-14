@@ -364,7 +364,7 @@ next = "Dispozitivele următoare ›"
 
 [news]
 title = "Noutăți în Windows Stats {version}"
-body = "Un aspect mai calm: o singură culoare de accent, etichete lizibile pe bară, încărcarea în titlurile panourilor și file Acum | Ultimele 24 de ore. Cardurile spun ce s-a întâmplat și au butoane care arată unde duc."
+body = "Graficele pot fi acum desenate din puncte, ca un mic ecran LCD: Setări > Aspect > Stilul graficelor. Panoul Baterie arată accesoriile Bluetooth care își raportează bateria, iar cel mult două pot apărea pe bară."
 
 [stability]
 count = "Reporniri neașteptate în 30 de zile: {n}."

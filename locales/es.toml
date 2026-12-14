@@ -364,7 +364,7 @@ next = "Dispositivos siguientes ›"
 
 [news]
 title = "Novedades de Windows Stats {version}"
-body = "Un aspecto más sereno: un solo color de énfasis, etiquetas legibles en la barra, la carga en los títulos de los paneles y pestañas Ahora | Últimas 24 horas. Las tarjetas dicen qué ha pasado y tienen botones que indican adónde llevan."
+body = "Los gráficos ya pueden dibujarse con puntos, como una pequeña pantalla LCD: Configuración > Apariencia > Estilo de gráfico. El panel Batería muestra los accesorios Bluetooth que informan de su batería, y hasta dos pueden ir en la barra."
 
 [stability]
 count = "Reinicios inesperados en 30 días: {n}."
