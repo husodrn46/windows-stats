@@ -135,7 +135,7 @@ impl Default for Config {
             group_pe_cores: false,
             split_pe_cores: true,
             chart_width: 34,
-            chart_style: "area".into(),
+            chart_style: "dots".into(),
             bar_width: "small".into(),
             mode: "auto".into(),
             top_processes: 8,
@@ -243,7 +243,7 @@ impl Config {
             self.bar_width = "small".into();
         }
         if !matches!(self.chart_style.as_str(), "area" | "dots") {
-            self.chart_style = "area".into();
+            self.chart_style = "dots".into();
         }
         if !matches!(self.popup_opacity.as_str(), "more" | "system" | "less" | "solid") {
             self.popup_opacity = "system".into();
@@ -259,17 +259,25 @@ impl Config {
         }
     }
 
-    /// 0.3.0 took the Analog look, whose colour is orange: a config last run by an older
-    /// version that still has the old default accent (blue) switches to it, once (`current`
-    /// is the running version, which is remembered as seen afterwards).
-    pub fn adopt_analog_accent(&mut self, current: crate::update::Version) -> bool {
+    /// 0.3.0 took the Analog look: orange, and charts as LCD dots. A config last run by an
+    /// older version that still has the old defaults (a blue accent, area charts) takes the new
+    /// ones, once (`current` is the running version, which is remembered as seen afterwards).
+    pub fn adopt_analog_look(&mut self, current: crate::update::Version) -> bool {
         const ANALOG: crate::update::Version = (0, 3, 0);
         let old = crate::update::parse_version(&self.seen_version).is_none_or(|v| v < ANALOG);
-        if current >= ANALOG && old && self.accent == "blue" {
-            self.accent = "orange".into();
-            return true;
+        if current < ANALOG || !old {
+            return false;
         }
-        false
+        let mut changed = false;
+        if self.accent == "blue" {
+            self.accent = "orange".into();
+            changed = true;
+        }
+        if self.chart_style == "area" {
+            self.chart_style = "dots".into();
+            changed = true;
+        }
+        changed
     }
 
     /// Toggle a pin without replacing another device when the two-slot limit is reached.
@@ -319,17 +327,21 @@ impl Config {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn analog_accent_replaces_the_old_default_once() {
-        let mut c = super::Config { seen_version: "0.2.2".into(), accent: "blue".into(), ..Default::default() };
-        assert!(!c.adopt_analog_accent((0, 2, 9)), "not before 0.3.0 runs");
-        assert!(c.adopt_analog_accent((0, 3, 0)));
-        assert_eq!(c.accent, "orange");
+    fn analog_look_replaces_the_old_defaults_once() {
+        let old = |accent: &str, chart: &str| super::Config { seen_version: "0.2.2".into(), accent: accent.into(), chart_style: chart.into(), ..Default::default() };
+        let mut c = old("blue", "area");
+        assert!(!c.adopt_analog_look((0, 2, 9)), "not before 0.3.0 runs");
+        assert!(c.adopt_analog_look((0, 3, 0)));
+        assert_eq!((c.accent.as_str(), c.chart_style.as_str()), ("orange", "dots"));
         // a choice made in 0.3.0 or later stays, as does any other colour
-        let mut c = super::Config { seen_version: "0.3.0".into(), accent: "blue".into(), ..Default::default() };
-        assert!(!c.adopt_analog_accent((0, 3, 1)));
-        let mut c = super::Config { seen_version: "0.2.2".into(), accent: "green".into(), ..Default::default() };
-        assert!(!c.adopt_analog_accent((0, 3, 0)));
+        let mut c = super::Config { seen_version: "0.3.0".into(), accent: "blue".into(), chart_style: "area".into(), ..Default::default() };
+        assert!(!c.adopt_analog_look((0, 3, 1)));
+        let mut c = old("green", "dots");
+        assert!(!c.adopt_analog_look((0, 3, 0)));
         assert_eq!(c.accent, "green");
+        let mut c = old("green", "area");
+        assert!(c.adopt_analog_look((0, 3, 0)));
+        assert_eq!((c.accent.as_str(), c.chart_style.as_str()), ("green", "dots"));
     }
 
     use super::*;

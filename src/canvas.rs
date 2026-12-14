@@ -647,6 +647,40 @@ impl Canvas {
         (g.w, g.h)
     }
 
+    /// `text` turned a quarter turn left, read from the bottom up (the captions on the strip's
+    /// glass): the turned box has its top-left corner at (x, y). Returns its size, which is the
+    /// text's height by its width.
+    pub fn draw_text_up(&mut self, text: &str, x: i32, y: i32, font: FontSpec, c: Color) -> (i32, i32) {
+        let dw = DW.with(|e| e.borrow_mut().as_mut().map(|e| (e.measure(text, font), e.render(text, font))));
+        if let Some(((tw, th), mask)) = dw {
+            if let Some(m) = mask {
+                let mut lut = [0f32; 256];
+                for (i, v) in lut.iter_mut().enumerate() {
+                    *v = crate::dwtext::text_alpha(i as f32 / 255.0, c.r, c.g, c.b);
+                }
+                for gy in 0..m.mh {
+                    for gx in 0..m.mw {
+                        let cov = m.cov[(gy * m.mw + gx) as usize];
+                        if cov > 0 {
+                            self.blend_px(x + m.y0 + gy, y + tw - 1 - (m.x0 + gx), c, lut[cov as usize]);
+                        }
+                    }
+                }
+            }
+            return (th, tw);
+        }
+        let Some(g) = self.text.render(text, font) else { return (0, 0) };
+        for gy in 0..g.h {
+            for gx in 0..g.w {
+                let cov = g.cov[(gy * g.w + gx) as usize] as f32 / 255.0;
+                if cov > 0.0 {
+                    self.blend_px(x + gy, y + g.w - 1 - gx, c, cov);
+                }
+            }
+        }
+        (g.h, g.w)
+    }
+
     /// Push the framebuffer to a layered window (keeps the window position).
     pub fn present(&mut self, hwnd: HWND) -> windows::core::Result<()> {
         self.present_impl(hwnd, None, 255)

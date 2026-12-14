@@ -339,7 +339,7 @@ fn main() {
     let news = update::news_due(first_run, &cfg.seen_version, update::current());
     if cfg.seen_version != about::VERSION {
         if !first_run {
-            cfg.adopt_analog_accent(update::current());
+            cfg.adopt_analog_look(update::current());
         }
         cfg.seen_version = about::VERSION.to_string();
         cfg.save();
@@ -669,6 +669,7 @@ impl App {
             net_tx: self.cfg.net_chart_tx,
             accessory_pins: self.cfg.accessory_pins.clone(),
             modes,
+            glass: None,
         }
     }
 
@@ -1156,13 +1157,20 @@ impl App {
         });
         let m: &MetricsData = glided.as_ref().unwrap_or(&self.metrics);
         let mut theme = self.theme();
+        // the widgets sit on dark LCD glass in either taskbar theme: its colours, mono text
+        let glass = analog::Palette::new(theme.light, theme.accent);
+        theme.text = glass.lcd_text;
+        theme.dim = glass.lcd_text.alpha(0.72);
+        theme.light = false;
+        theme.glass = Some(glass);
         let tb = self.taskbar.as_ref().unwrap();
         // on a vertical taskbar the widgets are stacked top to bottom, each in a row of `h`
         let vertical = tb.vertical();
         let thick = tb.thickness();
         let h = if vertical { thick.min(theme.s(48.0)) } else { thick };
-        let gap = theme.s(6.0);
-        let edge = theme.s(6.0);
+        // a separator sits in the middle of the gap; the glass and its ring fit in the edge
+        let gap = theme.s(12.0);
+        let edge = theme.s(9.0);
         let available = if vertical { thick - 2 * edge } else { i32::MAX };
         theme.mascot = mascot::Sprite::fit(theme.scale, h, available);
         // natural widths; a chart marked as stretched (vertical taskbar) grows later to fill
@@ -1261,6 +1269,38 @@ impl App {
         // alpha 0 pixels are transparent to hit-testing on layered windows: keep the strip clickable
         self.canvas.fill_rect(0, 0, cw, ch, Color::rgba(0, 0, 0, 1));
         let y = (h - theme.inner_h) / 2;
+        // the glass: one piece under each run of side-by-side widgets (the mascot stands
+        // outside it), as tall as the content plus a margin, centred on the row
+        let glass_h = (theme.inner_h + theme.s(12.0)).min(h - theme.s(4.0));
+        let glass_top = (h - glass_h) / 2;
+        let is_glass = |i: usize| self.widgets[i].kind() != Kind::Mascot;
+        {
+            let (pad, ring, r) = (theme.s(6.0), theme.s(2.0), theme.s(6.0) as f32);
+            // (x, row top, width) of a cell, whatever the taskbar's orientation
+            let rect = |c: &(usize, i32, i32, i32)| if vertical { (c.2, c.1, c.3) } else { (c.1, 0, c.3) };
+            let mut k = 0;
+            while k < cells.len() {
+                if !is_glass(cells[k].0) {
+                    k += 1;
+                    continue;
+                }
+                let mut end = k + 1;
+                while end < cells.len() && is_glass(cells[end].0) && rect(&cells[end]).1 == rect(&cells[k]).1 {
+                    end += 1;
+                }
+                let (x0, row, _) = rect(&cells[k]);
+                let (xl, _, wl) = rect(&cells[end - 1]);
+                let (gx, gy, gw) = (x0 - pad, row + glass_top, xl + wl + pad - (x0 - pad));
+                analog::well(&mut self.canvas, gx - ring, gy - ring, gw + ring * 2, glass_h + ring * 2, r + ring as f32, &glass);
+                analog::glass(&mut self.canvas, gx, gy, gw, glass_h, r);
+                for c in &cells[k + 1..end] {
+                    let sx = rect(c).0 - gap / 2;
+                    let inset = theme.s(7.0);
+                    self.canvas.fill_rect(sx, gy + inset, 1, glass_h - inset * 2, glass.cell.alpha(0.2));
+                }
+                k = end;
+            }
+        }
         self.layout.clear();
         // one line per layout change so tests and bug reports can find the widgets
         let sig: Vec<String> = visible.iter().map(|(i, w)| format!("{:?}@{}", self.widgets[*i].kind(), w)).collect();
@@ -1280,7 +1320,12 @@ impl App {
             } else {
                 &theme
             };
-            if self.hover == Some(*i) && self.drag.is_none() {
+            if self.hover == Some(*i) && self.drag.is_none() && is_glass(*i) {
+                // on the glass: a faint lit plate between the separators
+                let (px, row) = if vertical { (*cross, *main) } else { (*main, 0) };
+                let inset = theme.s(2.0);
+                self.canvas.fill_round_rect(px - gap / 2 + inset, row + glass_top + inset, w + gap - inset * 2, glass_h - inset * 2, theme.s(4.0) as f32, glass.cell.alpha(0.1));
+            } else if self.hover == Some(*i) && self.drag.is_none() {
                 // a soft plate behind the widget under the pointer, like taskbar buttons
                 let plate = if self.is_light() { Color::rgba(0, 0, 0, 14) } else { Color::rgba(255, 255, 255, 20) };
                 let inset = theme.s(3.0);
@@ -1311,7 +1356,7 @@ impl App {
         if let Some(d) = self.drag.as_ref().filter(|d| d.active) {
             // dim the dragged widget and mark the insertion slot nearest to the pointer
             if let Some((_, _, x0, x1, q0, q1)) = self.layout.iter().find(|(i, ..)| *i == d.widget) {
-                let bg = if self.is_light() { Color::rgba(255, 255, 255, 140) } else { Color::rgba(0, 0, 0, 140) };
+                let bg = if self.is_light() && !is_glass(d.widget) { Color::rgba(255, 255, 255, 140) } else { Color::rgba(0, 0, 0, 140) };
                 if vertical {
                     self.canvas.fill_rect(*q0 + gap / 2, *x0 + gap / 2, q1 - q0 - gap, x1 - x0 - gap, bg);
                 } else {
