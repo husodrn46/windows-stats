@@ -54,6 +54,9 @@ pub struct Theme {
     pub net_rx: bool,
     pub net_tx: bool,
     pub accessory_pins: Vec<String>,
+    /// The LCD glass the widgets sit on (the Analog look): its palette. `text` and `dim` are
+    /// its colours then and the text is mono. None draws on the bare taskbar (tests).
+    pub glass: Option<crate::analog::Palette>,
 }
 
 impl Theme {
@@ -63,7 +66,7 @@ impl Theme {
     }
     /// Widget text font, scaled by the Font size setting.
     fn font(&self, dip: f32, weight: i32) -> FontSpec {
-        FontSpec { px: self.s(dip * self.font_scale), weight, mono: false }
+        FontSpec { px: self.s(dip * self.font_scale), weight, mono: self.glass.is_some() }
     }
     /// The caption of a widget in the UI language: a short word such as "CPU", "DİSK", "AĞ".
     pub fn label(&self, k: Kind) -> String {
@@ -82,6 +85,9 @@ impl Theme {
     /// The second series of a pair (upload, write): a neutral grey that reads next to the accent
     /// without competing with it.
     pub fn second(&self) -> Color {
+        if let Some(p) = self.glass {
+            return p.cream;
+        }
         if self.light {
             Color::rgb(0x6B, 0x72, 0x80)
         } else {
@@ -116,6 +122,9 @@ impl Theme {
     /// The ground of a chart in the strip: a faint rounded fill, no outline (a frame around every
     /// small chart made the taskbar look busy).
     pub fn chart_frame(&self, c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
+        if self.glass.is_some() {
+            return; // the glass is the ground; dot charts draw their unlit cells
+        }
         let r = self.s(3.0) as f32;
         c.fill_round_rect(x, y, w, h, r, self.text.alpha(if self.light { 0.06 } else { 0.07 }));
     }
@@ -356,7 +365,36 @@ pub fn build(names: &[String]) -> Vec<Box<dyn Widget>> {
 const CAPTION_DIP: f32 = 19.0;
 
 pub fn label_width(t: &Theme) -> i32 {
-    if t.labels { t.s(CAPTION_DIP * t.font_scale).max(widest_caption(t)) + t.s(3.0) } else { 0 }
+    if !t.labels {
+        0
+    } else if t.glass.is_some() {
+        // the caption is turned upright on the glass: one line of text wide
+        caption_line(t) + t.s(4.0)
+    } else {
+        t.s(CAPTION_DIP * t.font_scale).max(widest_caption(t)) + t.s(3.0)
+    }
+}
+
+/// Font of the turned captions on the glass.
+fn glass_caption_font(t: &Theme) -> FontSpec {
+    t.font(7.0, FW_SEMIBOLD)
+}
+
+thread_local! {
+    /// (caption font size, its line height), measured once per size
+    static CAPTION_LINE: std::cell::Cell<(i32, i32)> = const { std::cell::Cell::new((0, 0)) };
+}
+
+/// Height of one line of the turned caption font.
+fn caption_line(t: &Theme) -> i32 {
+    let f = glass_caption_font(t);
+    let (px, h) = CAPTION_LINE.with(|c| c.get());
+    if px == f.px {
+        return h;
+    }
+    let h = Canvas::new().measure_text("X", f).1;
+    CAPTION_LINE.with(|c| c.set((f.px, h)));
+    h
 }
 
 thread_local! {
@@ -381,6 +419,14 @@ fn widest_caption(t: &Theme) -> i32 {
 /// look as the caption above a percentage).
 fn draw_label(c: &mut Canvas, x: i32, y: i32, t: &Theme, label: &str) {
     if !t.labels {
+        return;
+    }
+    if t.glass.is_some() {
+        // upright, read from the bottom up, centred on the row
+        let f = glass_caption_font(t);
+        let text = crate::i18n::upper(label);
+        let (tw, _) = c.measure_text(&text, f);
+        c.draw_text_up(&text, x, y + (t.inner_h - tw) / 2, f, t.dim);
         return;
     }
     let f = t.font(7.5, FW_NORMAL);
@@ -476,9 +522,20 @@ impl Widget for CpuBars {
             if class != top_class {
                 col = col.alpha(0.6); // E-cores lighter
             }
-            // faint track so idle cores stay visible
-            c.fill_rect(bx, y + 1 + pad, bw, max_h as i32, t.dim.alpha(0.12));
-            c.fill_bar(bx, bottom, bw, (v * max_h).max(1.0), col);
+            if let Some(p) = t.glass {
+                // an LED column: square cells one bar gap apart, lit from the bottom
+                let pitch = bw + gap;
+                let rows = (max_h as i32 + gap) / pitch;
+                let lit = ((v * rows as f32).round() as i32).clamp(1, rows);
+                for r in 0..rows {
+                    let cy = bottom + 1 - (r + 1) * pitch + gap;
+                    c.fill_rect(bx, cy, bw, bw.min(pitch - gap), if r < lit { col } else { p.cell_off() });
+                }
+            } else {
+                // faint track so idle cores stay visible
+                c.fill_rect(bx, y + 1 + pad, bw, max_h as i32, t.dim.alpha(0.12));
+                c.fill_bar(bx, bottom, bw, (v * max_h).max(1.0), col);
+            }
             bx += bw + gap;
         }
     }
@@ -548,7 +605,7 @@ impl Widget for Ring {
             None => "--".into(),
         };
         // sized to the ring, not to the Font size setting, so "100" always fits inside
-        let f = FontSpec { px: (d * 0.37).round() as i32, weight: FW_SEMIBOLD, mono: false };
+        let f = FontSpec { px: (d * 0.37).round() as i32, weight: FW_SEMIBOLD, mono: t.glass.is_some() };
         let (tw, th) = c.measure_text(&text, f);
         let col = match v {
             Some(v) => t.value_color(self.0, v),
@@ -567,11 +624,46 @@ fn pct_text(v: Option<f32>) -> String {
     }
 }
 
+/// Dot pitch of the large LCD number of a Mini on the glass: seven rows filling the row.
+fn mini_pitch(t: &Theme) -> i32 {
+    ((t.inner_h - t.s(2.0)) / 7).max(2)
+}
+
+/// Width of a Mini's number on the glass: two digits and the percent sign.
+fn mini_room(t: &Theme) -> i32 {
+    crate::analog::dot_width(&crate::util::format_pct(0.99), mini_pitch(t))
+}
+
+/// The pitch at which `text` fits the room of a Mini (smaller for "100%").
+fn mini_fit(t: &Theme, text: &str) -> i32 {
+    let mut pitch = mini_pitch(t);
+    while pitch > 1 && crate::analog::dot_width(text, pitch) > mini_room(t) {
+        pitch -= 1;
+    }
+    pitch
+}
+
+/// The LCD palette of a module's number: the glass, lit in the value colour of the module's
+/// colour mode (accent, load colour or a fixed colour).
+fn value_palette(p: &crate::analog::Palette, t: &Theme, k: Kind, v: Option<f32>) -> crate::analog::Palette {
+    let col = match (t.mode(k), v) {
+        (ColorMode::Utilization, Some(v)) => t.usage(v, t.accent),
+        (ColorMode::Fixed(c), _) => c,
+        _ => return *p,
+    };
+    crate::analog::Palette::new(p.light, col)
+}
+
 impl Widget for Mini {
     fn kind(&self) -> Kind {
         self.0
     }
     fn width(&self, c: &mut Canvas, t: &Theme, m: &MetricsData) -> i32 {
+        if t.glass.is_some() {
+            // room for two digits ("99%" as the language writes it), so the strip does not
+            // jump; "100%" is drawn a little smaller in the same room
+            return label_width(t) + mini_room(t);
+        }
         let label = t.label(self.0);
         let v = value(self.0, m);
         let lw = c.measure_text(&label, t.font(7.5, FW_NORMAL)).0;
@@ -585,6 +677,15 @@ impl Widget for Mini {
         let label = t.label(self.0);
         let v = value(self.0, m);
         let w = self.width(c, t, m);
+        if let Some(p) = t.glass {
+            // the caption upright on the left, the number large in dot glyphs beside it
+            draw_label(c, x, y, t, &label);
+            let text = pct_text(v);
+            let pitch = mini_fit(t, &text);
+            let p = value_palette(&p, t, self.0, v);
+            crate::analog::dot_text(c, &text, x + label_width(t), y + (t.inner_h - 7 * pitch) / 2, pitch, &p);
+            return;
+        }
         let lf = t.font(7.5, FW_NORMAL);
         let vf = t.font(11.0, FW_SEMIBOLD);
         let (lw, lh) = c.measure_text(&label, lf);
@@ -896,6 +997,16 @@ impl Widget for TempWidget {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_hundred_percent_fits_the_two_digit_room() {
+        let t = theme();
+        let full = crate::util::format_pct(1.0);
+        let pitch = mini_fit(&t, &full);
+        assert!(pitch < mini_pitch(&t), "drawn smaller");
+        assert!(crate::analog::dot_width(&full, pitch) <= mini_room(&t));
+        assert_eq!(mini_fit(&t, &crate::util::format_pct(0.42)), mini_pitch(&t));
+    }
+
     fn theme() -> Theme {
         Theme {
             text: Color::rgb(240, 240, 240),
@@ -914,6 +1025,7 @@ mod tests {
             net_rx: true,
             net_tx: true,
             accessory_pins: Vec::new(),
+            glass: None,
         }
     }
 
