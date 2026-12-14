@@ -2,14 +2,16 @@
 
 Static product site for the open-source Windows Stats project ("Analog" design). Application source and releases are managed separately on the default branch.
 
-## Cloudflare Pages
-- Repository: `husodrn46/windows-stats`
-- Production branch: `website`
-- Framework preset: **None**
-- Build command: leave empty
-- Output directory: `website`
-- Root directory: leave empty (repository root)
-- No environment variables or credentials are required to build or run the site.
+## Publishing to Cloudflare Pages
+
+The source lives in `website/` on the `website` branch of `husodrn46/windows-stats`. The existing Cloudflare Pages project `windows-stats` uses Direct Upload. Updating this branch alone does not publish the site. The production environment is labelled `main` in Pages. There is no need to change the application's Git branch.
+
+1. Test the site locally, including the version and direct download link.
+2. Zip the **contents** of `website/` with `index.html`, `_headers`, the two CSS files, the two JS files, `assets/` and `fonts/` at the archive root. Exclude this README.
+3. In the existing `windows-stats` Pages project, use **Create deployment** and select **Production**. Upload the ZIP and check the file list before choosing **Save and deploy**.
+4. Verify the result at [windows-stats.husodrn46.com](https://windows-stats.husodrn46.com/) in both Turkish and English.
+
+No build command, package manager or environment variables are needed.
 
 ## Files
 - `index.html`, `base.css`, `site.js`: content, layout, Turkish/English toggle (`?lang=en`), download dialog, screenshot gallery.
