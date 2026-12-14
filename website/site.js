@@ -151,8 +151,8 @@
     img.alt = name + tr(' paneli',' panel')
     if (currentPicture === k) return
     img.src = './assets/'+images[k]+'.png'
-    img.width = 300
-    img.height = [404,502,501,524][k]
+    img.width = 652
+    img.height = [397,325,377,380][k]
     revealImage(img, Math.sign(k-currentPicture))
     currentPicture = k
   }

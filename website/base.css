@@ -174,7 +174,7 @@ dialog[open],.frame,.blurb,details[open] p{animation:lift .28s ease-out}
 
 .real-strip{display:block;padding:0;max-width:100%;background:#070708;margin-top:22px;overflow:hidden;border:1px solid #81849044;border-radius:7px;cursor:zoom-in}
 .real-strip img{height:auto;width:100%}
-.stripview .zoom-area img{width:min(100%,612px);height:auto}
+.stripview .zoom-area img{width:min(100%,958px);height:auto}
 [data-full]:hover .icon{background:var(--accent);color:var(--paper)}
 @media(max-width:440px){
  .actions:lang(en) .cta{font-size:.84rem;padding-inline:10px}
@@ -212,12 +212,12 @@ html {scroll-padding-top:1rem}
 .zoom{display:block;cursor:zoom-in;max-width:100%;border-radius:6px;flex:none}
 .zoom[aria-pressed=true]{cursor:zoom-out;max-width:none;max-height:none}
 .viewer .zoom[aria-pressed=true] img{width:auto;max-width:none;max-height:none}
-.stripview .zoom{width:min(100%,612px)}
-.stripview .zoom[aria-pressed=true]{width:612px}
+.stripview .zoom{width:min(100%,958px)}
+.stripview .zoom[aria-pressed=true]{width:958px}
 .stripview .zoom[aria-pressed=true] img{width:100%}
 .viewer.panelview .zoom:not([aria-pressed=true]){max-height:100%}
 .viewer.panelview .zoom:not([aria-pressed=true]) img{max-height:min(calc(52svh - 28px),527px)}
-.viewer.panelview .zoom[aria-pressed=true] img{width:450px}
+.viewer.panelview .zoom[aria-pressed=true] img{width:978px}
 .viewer:not(.panelview):not(.stripview) .zoom[aria-pressed=true] img{width:max(884px,110vw);max-width:1326px}
 .zoom-area img{user-select:none}
 dialog[open]{animation:dialog-in .27s cubic-bezier(.13,.79,.31,1.13)}
