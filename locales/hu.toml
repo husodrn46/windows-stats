@@ -364,7 +364,7 @@ next = "Következő eszközök ›"
 
 [news]
 title = "A Windows Stats {version} újdonságai"
-body = "Nyugodtabb megjelenés: egyetlen kiemelőszín, a sávon jól olvasható feliratok, a terhelés a panelek címében, valamint Most | Az elmúlt 24 óra fülek. Az értesítések leírják, mi történt, és a gombjaik megmutatják, hová vezetnek."
+body = "A diagramok mostantól pontokként is megjeleníthetők, mint egy kis LCD-kijelzőn: Beállítások > Megjelenés > Diagramstílus. Az Akkumulátor panel felsorolja a töltöttségüket jelző Bluetooth-kiegészítőket, és legfeljebb kettő kerülhet a sávra."
 
 [stability]
 count = "Váratlan újraindulások 30 nap alatt: {n}."

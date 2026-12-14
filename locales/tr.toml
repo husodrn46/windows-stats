@@ -363,7 +363,7 @@ next = "Sonraki cihazlar ›"
 
 [news]
 title = "Windows Stats {version} ile gelenler"
-body = "Daha sakin bir görünüm: tek vurgu rengi, şeritte okunur başlıklar, panel başlıklarında anlık yük ve Şimdi | Son 24 saat sekmeleri. Kartlar ne olduğunu söylüyor, düğmeleri nereye götürdüğünü yazıyor."
+body = "Grafikler artık küçük bir LCD ekran gibi noktalı çizilebiliyor: Ayarlar > Görünüm > Grafik biçimi. Pil paneli, pil düzeyini bildiren Bluetooth aksesuarları gösteriyor; en fazla ikisini şeride ekleyebilirsiniz."
 
 [stability]
 count = "Son 30 günde {n}. kez."

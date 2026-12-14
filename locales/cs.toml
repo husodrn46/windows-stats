@@ -364,7 +364,7 @@ next = "Další zařízení ›"
 
 [news]
 title = "Novinky ve Windows Stats {version}"
-body = "Klidnější vzhled: jedna zvýrazňovací barva, popisky čitelné na pruhu, zátěž v názvech panelů a karty Nyní | Posledních 24 hodin. Oznámení říkají, co se stalo, a mají tlačítka, která ukazují, kam vedou."
+body = "Grafy lze nyní kreslit body jako malý LCD displej: Nastavení > Vzhled > Styl grafů. Panel Baterie ukazuje příslušenství Bluetooth, které hlásí stav baterie, a až dvě zařízení mohou být na pruhu."
 
 [stability]
 count = "Nečekané restarty za 30 dní: {n}."

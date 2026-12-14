@@ -364,7 +364,7 @@ next = "Nākamās ierīces ›"
 
 [news]
 title = "Jaunumi Windows Stats {version}"
-body = "Mierīgāks izskats: viena akcentkrāsa, joslā labi salasāmi uzraksti, slodze paneļu virsrakstos un cilnes Tagad | Pēdējās 24 stundas. Kartītēs rakstīts, kas notika, un pogas norāda, uz kurieni tās ved."
+body = "Diagrammas tagad var zīmēt ar punktiem kā mazā LCD ekrānā: Iestatījumi > Izskats > Diagrammu stils. Akumulatora panelī redzami Bluetooth piederumi, kas ziņo akumulatora līmeni, un joslā var parādīt līdz diviem."
 
 [stability]
 count = "Negaidītas restartēšanas 30 dienās: {n}."

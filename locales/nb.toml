@@ -364,7 +364,7 @@ next = "Neste enheter ›"
 
 [news]
 title = "Nytt i Windows Stats {version}"
-body = "Et rolig utseende: én aksentfarge, tekster du kan lese på linjen, belastningen i paneltitlene og fanene Nå | Siste 24 timer. Kortene forteller hva som skjedde, og knappene viser hvor de fører."
+body = "Diagrammer kan nå tegnes som prikker, som en liten LCD-skjerm: Innstillinger > Utseende > Diagramstil. Batteripanelet viser Bluetooth-tilbehør som rapporterer batterinivå, og opptil to kan vises på linjen."
 
 [stability]
 count = "Uventede omstarter på 30 dager: {n}."

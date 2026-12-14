@@ -364,7 +364,7 @@ next = "Järgmised seadmed ›"
 
 [news]
 title = "Mis on uut: Windows Stats {version}"
-body = "Rahulikum ilme: üks aktsentvärv, ribal loetavad sildid, koormus paneelide pealkirjades ning vahekaardid Praegu | Viimased 24 tundi. Kaardid ütlevad, mis juhtus, ja nende nupud näitavad, kuhu need viivad."
+body = "Graafikuid saab nüüd joonistada punktidena nagu väikesel LCD-ekraanil: Sätted > Välimus > Graafiku stiil. Aku paneel näitab Bluetooth-lisaseadmeid, mis teatavad oma aku taset; ribale saab panna kuni kaks."
 
 [stability]
 count = "Ootamatuid taaskäivitusi 30 päeva jooksul: {n}."
