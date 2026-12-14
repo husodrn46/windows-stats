@@ -62,14 +62,12 @@ impl Theme {
     fn font(&self, dip: f32, weight: i32) -> FontSpec {
         FontSpec { px: self.s(dip * self.font_scale), weight }
     }
-    /// Fixed-size font (vertical labels).
-    fn font_fixed(&self, dip: f32, weight: i32) -> FontSpec {
-        FontSpec { px: self.s(dip), weight }
-    }
-
-    /// Vertical label of a widget: the module's three letters.
+    /// The caption of a widget in the UI language: a short word such as "CPU", "DİSK", "AĞ".
     pub fn label(&self, k: Kind) -> String {
-        short_label(k).to_string()
+        let key = format!("strip.{}", short_label(k).to_ascii_lowercase());
+        let s = crate::i18n::t(&key);
+        // no locale loaded (tests): the English short form
+        if s == key { short_label(k).to_string() } else { s }
     }
 
     pub fn mode(&self, k: Kind) -> ColorMode {
@@ -78,6 +76,16 @@ impl Theme {
 
     /// Utilisation colour flowing from `base` to yellow, orange and red (see `usage_color`),
     /// darker shades on a light taskbar so yellow/orange stay readable.
+    /// The second series of a pair (upload, write): a neutral grey that reads next to the accent
+    /// without competing with it.
+    pub fn second(&self) -> Color {
+        if self.light {
+            Color::rgb(0x6B, 0x72, 0x80)
+        } else {
+            Color::rgb(0x8E, 0x95, 0x9E)
+        }
+    }
+
     pub fn usage(&self, v: f32, base: Color) -> Color {
         if self.light {
             ramp(v, &[(0.5, base), (0.6, Color::rgb(0xB8, 0x86, 0x00)), (0.75, Color::rgb(0xE0, 0x5A, 0x00)), (0.9, Color::rgb(0xD3, 0x2F, 0x2F))])
@@ -102,10 +110,11 @@ impl Theme {
     }
 
     /// The frame of a chart or of the core bars: a faint rounded panel instead of a hard outline.
+    /// The ground of a chart in the strip: a faint rounded fill, no outline (a frame around every
+    /// small chart made the taskbar look busy).
     pub fn chart_frame(&self, c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
         let r = self.s(3.0) as f32;
-        c.fill_round_rect(x, y, w, h, r, self.text.alpha(if self.light { 0.05 } else { 0.06 }));
-        c.stroke_round_rect_r(x, y, w, h, r, self.text.alpha(if self.light { 0.22 } else { 0.20 }));
+        c.fill_round_rect(x, y, w, h, r, self.text.alpha(if self.light { 0.06 } else { 0.07 }));
     }
 
     /// Colour for a text value of a module.
@@ -334,27 +343,42 @@ pub fn build(names: &[String]) -> Vec<Box<dyn Widget>> {
 
 // ---------------------------------------------------------------- label column
 
-const LABEL_DIP: f32 = 6.0;
+/// Width of the caption column at the left of a widget, the same for every widget so the strip
+/// lines up: room for a short word ("CPU", "DİSK") in the caption font, or for the widest
+/// caption of the UI language when one is wider ("DISCO", "디스크").
+const CAPTION_DIP: f32 = 19.0;
 
 pub fn label_width(t: &Theme) -> i32 {
-    if t.labels { t.s(LABEL_DIP) + t.s(2.0) } else { 0 }
+    if t.labels { t.s(CAPTION_DIP * t.font_scale).max(widest_caption(t)) + t.s(3.0) } else { 0 }
 }
 
-/// Three letters stacked vertically in a narrow column.
+thread_local! {
+    /// (language, caption font size) -> the widest caption, measured once
+    static WIDEST_CAPTION: std::cell::RefCell<Option<(String, i32, i32)>> = const { std::cell::RefCell::new(None) };
+}
+
+fn widest_caption(t: &Theme) -> i32 {
+    let f = t.font(7.5, FW_NORMAL);
+    let lang = crate::i18n::current();
+    let cached = WIDEST_CAPTION.with(|c| c.borrow().as_ref().filter(|(l, px, _)| *l == lang && *px == f.px).map(|e| e.2));
+    if let Some(w) = cached {
+        return w;
+    }
+    let mut c = Canvas::new();
+    let w = MODULES.iter().map(|k| c.measure_text(&t.label(*k), f).0).max().unwrap_or(0);
+    WIDEST_CAPTION.with(|c| *c.borrow_mut() = Some((lang, f.px, w)));
+    w
+}
+
+/// The caption, horizontal, small and dim, vertically centred in the caption column (the same
+/// look as the caption above a percentage).
 fn draw_label(c: &mut Canvas, x: i32, y: i32, t: &Theme, label: &str) {
     if !t.labels {
         return;
     }
-    let f = t.font_fixed(7.0, FW_SEMIBOLD);
-    let chars: Vec<char> = label.chars().take(3).collect();
-    let slot = t.inner_h as f32 / chars.len().max(1) as f32;
-    for (i, ch) in chars.iter().enumerate() {
-        let s = ch.to_string();
-        let (w, h) = c.measure_text(&s, f);
-        let cx = x + (t.s(LABEL_DIP) - w) / 2;
-        let cy = y + (slot * i as f32 + (slot - h as f32) / 2.0).round() as i32;
-        c.draw_text(&s, cx, cy, f, t.dim);
-    }
+    let f = t.font(7.5, FW_NORMAL);
+    let (_, h) = c.measure_text(label, f);
+    c.draw_text(label, x, y + (t.inner_h - h) / 2, f, t.dim);
 }
 
 fn short_label(k: Kind) -> &'static str {
@@ -530,7 +554,7 @@ pub struct Mini(pub Kind);
 
 fn pct_text(v: Option<f32>) -> String {
     match v {
-        Some(v) => format!("{}%", (v * 100.0).round() as i32),
+        Some(v) => crate::util::format_pct(v),
         None => "--".into(),
     }
 }
@@ -544,7 +568,8 @@ impl Widget for Mini {
         let v = value(self.0, m);
         let lw = c.measure_text(&label, t.font(7.5, FW_NORMAL)).0;
         let vw = c.measure_text(&pct_text(v), t.font(11.0, FW_SEMIBOLD)).0;
-        let reserve = c.measure_text("100%", t.font(11.0, FW_SEMIBOLD)).0;
+        // "100%", "%100", "100 %": as the language writes it
+        let reserve = c.measure_text(&crate::util::format_pct(1.0), t.font(11.0, FW_SEMIBOLD)).0;
         lw.max(vw).max(reserve)
     }
 
@@ -572,14 +597,10 @@ impl Widget for Mini {
 
 pub struct Speed(pub Kind);
 
-pub const DOWN: Color = Color::rgb(0x2E, 0x9C, 0xF6);
-pub const UP: Color = Color::rgb(0xF4, 0x43, 0x36);
-pub const READ: Color = Color::rgb(0x9C, 0x6A, 0xF6);
-pub const WRITE: Color = Color::rgb(0xFF, 0x98, 0x00);
-
-/// Colours of the two series (download/upload, read/write) under the module colour mode.
+/// Colours of the two series (download/upload, read/write) under the module colour mode: the
+/// first in the accent colour, the second in the theme's neutral grey.
 fn pair_colors(k: Kind, t: &Theme) -> (Color, Color) {
-    let default = if k == Kind::Disk { (READ, WRITE) } else { (DOWN, UP) };
+    let default = (t.accent, t.second());
     match t.mode(k) {
         ColorMode::Accent | ColorMode::Utilization => default,
         ColorMode::Mono => (t.text, t.dim),
@@ -637,7 +658,19 @@ impl Widget for Speed {
         for (i, (v, col)) in rows.iter().enumerate() {
             let cy = y as f32 + row_h * i as f32 + row_h / 2.0;
             let active = *v > 1024.0;
-            c.fill_circle(x as f32 + dot_r, cy, dot_r, if active { *col } else { t.dim.alpha(0.35) });
+            let mark = if active { *col } else { t.dim.alpha(0.35) };
+            if self.0 == Kind::Net {
+                // download / upload: a small drawn arrow (font arrows are hairlines at this size)
+                let (ax, r) = (x as f32 + dot_r, t.s(3.5) as f32);
+                let lw = (1.3 * t.scale).max(1.0);
+                let (tip, tail) = if i == 0 { (cy + r, cy - r) } else { (cy - r, cy + r) };
+                let wing = if i == 0 { tip - r * 0.8 } else { tip + r * 0.8 };
+                c.draw_line(ax, tail, ax, tip, lw, mark);
+                c.draw_line(ax - r * 0.75, wing, ax, tip, lw, mark);
+                c.draw_line(ax + r * 0.75, wing, ax, tip, lw, mark);
+            } else {
+                c.fill_circle(x as f32 + dot_r, cy, dot_r, mark);
+            }
             let s = format_bytes_rate(*v);
             let (_, th) = c.measure_text(&s, f);
             c.draw_text(&s, text_x, (cy - th as f32 / 2.0).round() as i32, f, t.text);
@@ -667,7 +700,7 @@ impl Widget for MemText {
     }
 
     fn draw(&self, c: &mut Canvas, x: i32, y: i32, t: &Theme, m: &MetricsData) {
-        draw_label(c, x, y, t, "RAM");
+        draw_label(c, x, y, t, &t.label(Kind::Mem));
         let x = x + label_width(t);
         let f = t.font(10.0, FW_SEMIBOLD);
         let w = self.width(c, t, m) - label_width(t);
@@ -739,28 +772,28 @@ impl Widget for BatteryWidget {
     fn width(&self, c: &mut Canvas, t: &Theme, m: &MetricsData) -> i32 {
         let f = t.font(9.5, FW_NORMAL);
         // Nothing is drawn for accessories until one is pinned and connected.
-        let system_w = if m.battery.is_some() { c.measure_text("100%", f).0 + t.s(25.0) } else { 0 };
-        system_w + accessory_columns(t, m).iter().map(|(_, label, _)| {
-            c.measure_text(label, t.font(7.5, FW_NORMAL)).0.max(c.measure_text("100%", f).0) + t.s(8.0)
-        }).sum::<i32>()
+        let full = c.measure_text(&crate::util::format_pct(1.0), f).0;
+        let system_w = if m.battery.is_some() { full + t.s(3.0) + t.s(22.0) } else { 0 };
+        system_w + accessory_columns(t, m).iter().map(|(_, label, _)| c.measure_text(label, t.font(7.5, FW_NORMAL)).0.max(full) + t.s(8.0)).sum::<i32>()
     }
 
     fn draw(&self, c: &mut Canvas, x: i32, y: i32, t: &Theme, m: &MetricsData) {
         let f = t.font(9.5, FW_NORMAL);
-        let mut ax = x + if m.battery.is_some() { c.measure_text("100%", f).0 + t.s(25.0) } else { 0 };
+        let full = c.measure_text(&crate::util::format_pct(1.0), f).0;
+        let mut ax = x + if m.battery.is_some() { full + t.s(25.0) } else { 0 };
         for (_, label, level) in accessory_columns(t, m) {
             let lf = t.font(7.5, FW_NORMAL);
-            let value = format!("{level}%");
+            let value = crate::util::format_pct(level as f32 / 100.0);
             let (lw, lh) = c.measure_text(&label, lf);
             let (vw, vh) = c.measure_text(&value, f);
-            let cw = lw.max(c.measure_text("100%", f).0);
+            let cw = lw.max(full);
             let top = y + (t.inner_h - lh - vh) / 2;
             c.draw_text(&label, ax + (cw - lw) / 2, top, lf, t.dim);
             c.draw_text(&value, ax + (cw - vw) / 2, top + lh, f, if level <= 15 { RED } else { t.text });
             ax += cw + t.s(8.0);
         }
         let Some(b) = m.battery else { return };
-        let text = format!("{}%", (b.level * 100.0).round() as i32);
+        let text = crate::util::format_pct(b.level);
         let (tw, th) = c.measure_text(&text, f);
         c.draw_text(&text, x, y + (t.inner_h - th) / 2, f, t.text);
         let bx = x + tw + t.s(3.0);

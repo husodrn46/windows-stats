@@ -2,6 +2,7 @@ pub mod battery;
 pub mod accessories;
 pub mod capture;
 pub mod growth;
+pub mod online;
 pub mod cpu;
 pub mod disks;
 pub mod drives;
@@ -76,6 +77,8 @@ pub struct MetricsData {
     pub mem_channels: Option<usize>,
     pub vram_used: u64,
     pub vram_budget: u64,
+    /// an integrated GPU: `vram_used` is the shared system memory it uses
+    pub vram_shared: bool,
     pub vram_total: u64,
     pub accessory_batteries: Vec<accessories::AccessoryBattery>,
     pub battery: Option<battery::Battery>,
@@ -83,6 +86,8 @@ pub struct MetricsData {
     pub top_cpu: Vec<processes::ProcInfo>,
     pub top_mem: Vec<processes::ProcInfo>,
     pub top_io: Vec<processes::ProcInfo>,
+    /// programs using the GPU (load, video memory); sampled only while the GPU panel is open
+    pub top_gpu: Vec<processes::ProcInfo>,
     pub top_n: usize,
     /// memory breakdown for the popup (details only)
     pub mem_processes: u64,
@@ -103,6 +108,19 @@ pub struct MetricsData {
     /// the program whose memory grew the most, steadily, over the last hours; sampled only while
     /// the memory-growth alert rule is on
     pub mem_growth: Option<growth::Grower>,
+    /// the local fixed drive with the least free space; read once a minute (disk-space alert)
+    pub low_drive: Option<drives::Drive>,
+    /// unexpected restarts in the last 30 days, newest first, from the System event log; read at
+    /// start and every half hour (None: the log could not be read)
+    pub stability: Option<Vec<crate::stability::Shutdown>>,
+    /// the internet connection as Windows sees it, every 5 s
+    pub net_state: online::State,
+    /// internet outages of the last week, oldest first, the one going on last
+    pub outages: Vec<online::Outage>,
+    /// seconds the current outage has lasted (None: online, or too short to count yet)
+    pub outage_secs: Option<u64>,
+    /// the last 24 hours, one record per minute, oldest first (shared, not copied per sample)
+    pub history: std::sync::Arc<Vec<crate::history::Minute>>,
     /// CPU package temperature where a sensor source has one (None = not available)
     pub cpu_temp: Option<f32>,
     /// current clock per displayed core, MHz; empty when unknown
@@ -377,6 +395,7 @@ impl Metrics {
         self.gpu_dev.update();
         self.data.vram_used = self.gpu_dev.vram_used;
         self.data.vram_budget = self.gpu_dev.vram_budget;
+        self.data.vram_shared = self.gpu_dev.vram_shared;
     }
 
     fn update_details(&mut self) {
@@ -388,6 +407,7 @@ impl Metrics {
         self.gpu_dev.update();
         d.vram_used = self.gpu_dev.vram_used;
         d.vram_budget = self.gpu_dev.vram_budget;
+        d.vram_shared = self.gpu_dev.vram_shared;
         d.drives = drives::list();
         d.battery_detail = battery::detail();
         if let Some(p) = self.pdh.as_ref() {
@@ -498,6 +518,13 @@ impl Metrics {
             d.top_mem = self.procs.top_mem.clone();
             d.top_io = self.procs.top_io.clone();
             d.mem_processes = self.procs.mem_total;
+        }
+        if details {
+            if let Some(p) = self.pdh.as_mut() {
+                let load = p.gpu_per_process();
+                let vram = p.gpu_memory_per_process();
+                d.top_gpu = processes::top_gpu(&load, &vram, &self.procs.names, self.procs.top_n);
+            }
         }
         if details {
             unsafe {

@@ -59,6 +59,7 @@ pub struct Settings {
 
 pub const PAGES: &[&str] = &["settings.page_general", "settings.page_appearance", "settings.page_widgets", "settings.page_sensors", "settings.page_alerts", "settings.page_ai", "settings.page_privacy", "settings.page_about"];
 /// Pages opened from cards in the corner.
+pub const PAGE_ALERTS: usize = 4;
 pub const PAGE_AI: usize = 5;
 pub const PAGE_ABOUT: usize = 7;
 
@@ -674,7 +675,7 @@ fn page_widgets(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
     }
     for device in &m.accessory_batteries {
         let pinned = cfg.accessory_pins.iter().any(|p| p == &device.id);
-        let r = ui.row(&device.name, &format!("{}%", device.level));
+        let r = ui.row(&device.name, &crate::util::format_pct(device.level as f32 / 100.0));
         if pinned || cfg.accessory_pins.len() < 2 {
             let id = device.id.clone();
             ui.toggle(r, pinned, cfg_fx(move |c| c.toggle_accessory_pin(&id)));
@@ -718,12 +719,17 @@ fn page_widgets(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
 fn page_alerts(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
     ui.heading(&t("settings.page_alerts"));
     ui.note(&t("settings.alerts_desc"));
+    let on = cfg.stability_cards;
+    let r = ui.row(&t("stability.setting"), &t("stability.setting_desc"));
+    ui.toggle(r, on, cfg_fx(move |c| c.stability_cards = !on));
     for (i, rule) in cfg.alerts.iter().enumerate() {
         let measured = rule.metric.value(m).is_some();
         let cond = if rule.metric.is_capture() {
             tf("settings.alert_capture", &[("limit", &rule.metric.format(rule.threshold))])
         } else if rule.metric == Metric::MemGrowth {
             tf("settings.alert_growth", &[("limit", &rule.metric.format(rule.threshold))])
+        } else if rule.metric == Metric::Offline {
+            tf("settings.alert_offline", &[("limit", &rule.metric.format(rule.threshold))])
         } else if rule.above { tf("settings.alert_above", &[("limit", &rule.metric.format(rule.threshold)), ("seconds", &rule.seconds.to_string())]) } else { tf("settings.alert_below", &[("limit", &rule.metric.format(rule.threshold))]) };
         let desc = if measured { cond } else { format!("{cond} \u{00B7} {}", t("settings.not_measured")) };
         let second = ui.t.s(46.0);
@@ -737,9 +743,15 @@ fn page_alerts(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
         let lw = ui.c.measure_text(&t("settings.limit"), lf);
         let lx = ui.x + ui.w - ui.t.s(16.0) - ui.t.s(136.0) - ui.t.s(10.0) - lw.0;
         ui.c.draw_text(&t("settings.limit"), lx, r.0 + (r.1 - lw.1) / 2, lf, ui.t.dim);
-        let step = if rule.metric == Metric::MemGrowth { 0.5 } else { 5.0 };
+        let step = if rule.metric == Metric::MemGrowth { 0.5 } else if rule.metric == Metric::Offline { 1.0 } else { 5.0 };
+        // disk space: 1 GB steps up to 10 GB, 5 GB above
+        let disk = rule.metric == Metric::DiskFree;
         let (lo, hi) = if rule.metric == Metric::MemGrowth {
             (0.5, 8.0)
+        } else if disk {
+            (1.0, 200.0)
+        } else if rule.metric == Metric::Offline {
+            (1.0, 60.0)
         } else if rule.metric.is_capture() {
             (5.0, 240.0)
         } else if rule.metric.is_temperature() {
@@ -752,11 +764,13 @@ fn page_alerts(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
             r,
             off,
             &rule.metric.format(rule.threshold),
-            cfg_fx(move |c| if let Some(x) = c.alerts.get_mut(i) { x.threshold = (x.threshold - step).max(lo) }),
-            cfg_fx(move |c| if let Some(x) = c.alerts.get_mut(i) { x.threshold = (x.threshold + step).min(hi) }),
+            cfg_fx(move |c| if let Some(x) = c.alerts.get_mut(i) { x.threshold = (x.threshold - if disk && x.threshold <= 10.0 { 1.0 } else { step }).max(lo) }),
+            cfg_fx(move |c| if let Some(x) = c.alerts.get_mut(i) { x.threshold = (x.threshold + if disk && x.threshold < 10.0 { 1.0 } else { step }).min(hi) }),
         );
         if rule.above && !rule.metric.own_duration() {
-            let off2 = ui.t.s(190.0);
+            // the duration block sits left of the limit label, however long the label is in this
+            // language ("Limit", "Grenzwert", "Giới hạn"); 190 px for a short one, as before
+            let off2 = ui.t.s(162.0) + lw.0.max(ui.t.s(28.0));
             let dw = ui.c.measure_text(&t("settings.duration"), lf);
             let dx = ui.x + ui.w - ui.t.s(16.0) - off2 - ui.t.s(136.0) - ui.t.s(10.0) - dw.0;
             ui.c.draw_text(&t("settings.duration"), dx, r.0 + (r.1 - dw.1) / 2, lf, ui.t.dim);
@@ -785,7 +799,13 @@ fn page_ai(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
     }
     let recent = crate::aiwatch::recent(10);
     if recent.is_empty() {
-        ui.note(&t(if on { "ai.none_yet" } else { "ai.none_off" }));
+        ui.note(&t(if on {
+            "ai.none_yet"
+        } else if cfg.ai_watch.is_none() {
+            "ai.none_unasked"
+        } else {
+            "ai.none_off"
+        }));
     } else {
         for s in &recent {
             ui.row(&format!("{} \u{00B7} {}", crate::aiwatch::when(s.start), crate::aiwatch::title(s)), &crate::aiwatch::summary(s));
@@ -811,9 +831,13 @@ fn page_privacy(ui: &mut Ui, cfg: &Config) {
     let on = cfg.update_check == Some(true);
     let r = ui.row(&t("update.auto"), &t("update.auto_desc"));
     ui.toggle(r, on, cfg_fx(move |c| c.update_check = Some(!on)));
+    let on = cfg.history;
+    let r = ui.row(&t("settings.history"), &t("settings.history_desc"));
+    ui.toggle(r, on, cfg_fx(move |c| c.history = !on));
     ui.section(&t("settings.files"));
     let dir = crate::util::config_dir();
     ui.button(None, &t("settings.open_folder"), Effect::Open(dir.display().to_string()));
+    ui.button(None, &t("settings.open_history"), Effect::Open(crate::history::dir().display().to_string()));
     ui.button(None, &t("menu.open_config"), Effect::Open(Config::path().display().to_string()));
     ui.button(None, &t("settings.open_log"), Effect::Open(crate::util::log_path().display().to_string()));
 }

@@ -6,12 +6,12 @@ A lightweight, privacy-friendly system monitor that lives in the Windows 10 / 11
 Inspired by [Stats](https://github.com/exelban/stats) for macOS and built on
 [winstats](https://github.com/mgvs/winstats) by Oleksandr Zhabotynskyi (MIT).
 
-<p align="center"><img src="docs/images/windows-stats.png" width="372" alt="Windows Stats in the taskbar: live CPU, RAM, GPU, network and disk widgets, and the CPU detail panel that opens on click"></p>
+<p align="center"><img src="docs/images/windows-stats.png" width="425" alt="Windows Stats in the taskbar: live CPU, RAM, GPU, network and disk widgets, and the CPU detail panel that opens on click"></p>
 
 - **A strip inside the taskbar**: CPU (a bar per core, P-core / E-core split, history chart), GPU,
   RAM, disk, network, battery and temperature widgets, and ring gauges for CPU, RAM and GPU. When Windows does not allow embedding, the
   strip floats over the taskbar in the same place.
-- **Click a widget for a detail panel**: history charts, top processes, cores and clocks, memory
+- **Click a widget for a detail panel**: history charts, top processes (also the programs using the GPU, with their video memory), cores and clocks, memory
   modules, physical disks (SSD/HDD, temperature), drives, network adapters (Wi-Fi network, IP, MAC,
   link speed), battery, sensors.
 - **Settings window** (right click > Settings…): widgets and their order, colours, theme
@@ -22,17 +22,31 @@ Inspired by [Stats](https://github.com/exelban/stats) for macOS and built on
   software or USB receivers. See [scope and limits](docs/accessory-batteries.md).
 - **Notifications**, e.g. "warn when CPU usage stays above 90% for 60 seconds". Values
   the device cannot measure never raise a notification. A CPU or memory warning names the
-  program using the most, and a click opens the matching panel, where it can be ended. Optional
+  program using the most, and the card's button opens the matching panel, where it can be ended. Optional
   rules warn when one program has been using the microphone or the camera for longer than you set,
-  and when one program's memory keeps growing for hours (a slow leak that ends in a crawling PC).
+  when one program's memory keeps growing for hours (a slow leak that ends in a crawling PC), and
+  when a local drive is almost full (cloud drives such as Google Drive are left out). After an
+  update with something new, a card says so once.
+- **Unexpected restarts**: after Windows restarted without shutting down cleanly (a blue screen,
+  a power loss, a freeze), a card says when it happened, the stop code of a blue screen and how
+  often it happened in the last 30 days; its button opens Windows Reliability Monitor. The CPU panel
+  keeps the record. Read from Windows' own event log, on by default, off in Settings > Notifications.
+- **The last 24 hours**: once a minute the averages of CPU, memory, GPU, network and disk (and the
+  highest temperatures) go into a CSV file per day next to the settings, kept for 7 days; the panels
+  switch between now and the last 24 hours, with the peak and its time. Settings > Privacy switches it off and opens the folder.
+- **Internet outages**: the network panel shows whether the internet is reachable now and the
+  outages of today and the last week, from Windows' own connectivity check (Windows Stats sends
+  nothing for it); an optional rule warns when the internet has been gone for longer than you set.
 - **Local AI sessions** (optional, asked the first time): while a model runs in Ollama, llama.cpp,
   KoboldCpp or LocalAI, Windows Stats notes the highest CPU, GPU, video memory, memory and
   temperatures, shows a summary when it ends and keeps the sessions in Settings > AI.
 - **For AI apps (MCP):** LM Studio, Claude Desktop, VS Code and other MCP clients can read this
   computer's load and the AI sessions read-only, also with local models. See
   [docs/mcp.md](docs/mcp.md).
-- **Interface in English and Turkish** (plus 27 more languages from winstats, partly translated);
-  the Windows display language is picked automatically.
+- **Interface in 32 languages**: English and Turkish, the 27 languages inherited from winstats,
+  and Korean, Indonesian and Vietnamese. The Windows display language is picked automatically.
+  Except for English and Turkish, the translations are machine-made and not yet reviewed by native
+  speakers; corrections are welcome.
 
 ## Try Windows Stats
 
@@ -77,15 +91,19 @@ are redacted in the detail panels; the covered areas are marked `[gizlendi]` (hi
 
 **Notifications**
 
-![Notification settings](docs/images/settings-4.png)
+![Notification settings: the microphone, camera, memory growth, disk space and internet outage rules](docs/images/settings-4.png)
+
+**AI**
+
+![AI settings: local AI sessions not asked yet, and the MCP setup](docs/images/settings-5.png)
 
 **Privacy**
 
-![Privacy settings: latency measurement and the update check, both off](docs/images/settings-5.png)
+![Privacy settings: latency measurement and the update check, both off](docs/images/settings-6.png)
 
 **About**
 
-![About Windows Stats](docs/images/settings-6.png)
+![About Windows Stats](docs/images/settings-7.png)
 
 </details>
 
@@ -94,6 +112,17 @@ its sensor widget was not visible. The sensor settings page above shows the avai
 See the [capture guide](docs/screenshots.md) to reproduce these images.
 
 ## Install
+
+### WinGet
+
+```powershell
+winget install --id husodrn46.WindowsStats -e --source winget
+```
+
+If WinGet cannot find the package, run `winget source update` and try again.
+The WinGet catalog can lag behind [GitHub Releases](https://github.com/husodrn46/windows-stats/releases/latest).
+
+### Manual installation
 
 No administrator rights needed; installs for your user account only.
 
@@ -145,8 +174,9 @@ as CPU temperatures may therefore be unavailable, even if you separately install
   (at most once a day); change the answer any time in Settings > Privacy. A check is one HTTPS
   request to api.github.com: GitHub sees your IP address and the Windows Stats version, nothing
   else is sent. Installing an update downloads the release archive from GitHub, requires the size
-  and SHA-256 digest GitHub reports for it, and replaces the per-user installation without
-  administrator rights; if the new version does not start, the running one stays. Releases are
+  and SHA-256 digest GitHub reports for it, unpacks it inside the installation folder and swaps
+  it in without administrator rights (nothing runs from the temporary folder); if the new version
+  does not start, the previous files go back and the running one stays. Releases are
   unsigned, so this is as trustworthy as downloading the archive yourself from the releases page.
 - In addition to optional update checks and downloads, the network panel offers optional latency
   measurement. It is off by default. While the network panel is open, it sends ICMP echo requests only to the address you

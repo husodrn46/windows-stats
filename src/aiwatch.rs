@@ -476,7 +476,7 @@ fn loopback_get(port: u16, path: &str) -> Option<String> {
 /// "12 min · CPU up to 94% · GPU 78% · VRAM 6.1 GB · GPU 71 °C" in the UI language.
 pub fn summary(s: &Session) -> String {
     use crate::i18n::{t, tf};
-    let pct = |v: f32| format!("{}%", (v * 100.0).round() as i32);
+    let pct = crate::util::format_pct;
     // a short session in seconds, not "0 min"
     let duration = if s.seconds < 60 { tf("ai.seconds", &[("n", &s.seconds.to_string())]) } else { crate::util::format_duration(s.seconds.min(u32::MAX as u64) as u32) };
     let mut parts = vec![duration, tf("ai.peak_cpu", &[("v", &pct(s.peak_cpu))])];
@@ -507,16 +507,7 @@ pub fn title(s: &Session) -> String {
 /// Local date and time of a session's start, "3 Nov 14:02" style ("3.11 14:02").
 pub fn when(start: u64) -> String {
     // the offset of local time now; fine for the recent sessions shown
-    let (lt, st) = unsafe { (windows::Win32::System::SystemInformation::GetLocalTime(), windows::Win32::System::SystemInformation::GetSystemTime()) };
-    let mins = |t: &windows::Win32::Foundation::SYSTEMTIME| (t.wDay as i64) * 1440 + (t.wHour as i64) * 60 + t.wMinute as i64;
-    let mut offset = mins(&lt) - mins(&st);
-    // across a month boundary the day difference is ±(days in month - 1): keep it within a day
-    if offset > 1440 {
-        offset -= 1440 * ((offset + 720) / 1440);
-    } else if offset < -1440 {
-        offset += 1440 * ((-offset + 720) / 1440);
-    }
-    let local = start as i64 + offset * 60;
+    let local = start as i64 + crate::util::local_offset_secs();
     let days = local.div_euclid(86_400);
     let (_, m, d) = civil(days);
     let secs = local.rem_euclid(86_400);

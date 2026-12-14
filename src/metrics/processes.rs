@@ -122,6 +122,10 @@ pub struct ProcInfo {
     pub mem: u64,
     /// read + write transfer, bytes/s (all I/O the process does: files, pipes, sockets)
     pub io: f64,
+    /// 0..1 of the GPU (its busiest engine type), filled for the GPU panel only
+    pub gpu: f32,
+    /// video memory in use, bytes (dedicated, or shared on an integrated GPU); GPU panel only
+    pub vram: u64,
 }
 
 pub struct Processes {
@@ -137,6 +141,8 @@ pub struct Processes {
     pub top_io: Vec<ProcInfo>,
     /// sum of every process's private working set, bytes
     pub mem_total: u64,
+    /// pid -> name of the last sample (for lists built from other sources, such as the GPU)
+    pub names: HashMap<u32, String>,
 }
 
 impl Processes {
@@ -151,6 +157,7 @@ impl Processes {
             top_mem: Vec::new(),
             top_io: Vec::new(),
             mem_total: 0,
+            names: HashMap::new(),
         }
     }
 
@@ -208,7 +215,7 @@ impl Processes {
             };
             cur.insert(key, (t, xfer));
             if pid != 0 {
-                all.push(ProcInfo { pid, name, cpu, mem: p.working_set_private_size.max(0) as u64, io });
+                all.push(ProcInfo { pid, name, cpu, mem: p.working_set_private_size.max(0) as u64, io, gpu: 0.0, vram: 0 });
             }
             if p.next_entry_offset == 0 {
                 break;
@@ -219,10 +226,11 @@ impl Processes {
         self.prev_at = Some(now);
 
         self.mem_total = all.iter().map(|p| p.mem).sum();
+        self.names = all.iter().map(|p| (p.pid, p.name.clone())).collect();
         // merge same-name processes (browser tabs etc.) into one row per app
         let mut merged: HashMap<String, ProcInfo> = HashMap::new();
         for p in all {
-            let e = merged.entry(p.name.clone()).or_insert(ProcInfo { pid: p.pid, name: p.name.clone(), cpu: 0.0, mem: 0, io: 0.0 });
+            let e = merged.entry(p.name.clone()).or_insert(ProcInfo { pid: p.pid, name: p.name.clone(), cpu: 0.0, mem: 0, io: 0.0, gpu: 0.0, vram: 0 });
             e.cpu += p.cpu;
             e.mem += p.mem;
             e.io += p.io;
@@ -238,6 +246,28 @@ impl Processes {
     }
 }
 
+/// The programs using the GPU: per-process GPU load (0..1) and video memory merged with the
+/// process names, one row per program name, busiest first; at most `n`.
+pub fn top_gpu(load: &[(u32, f32)], vram: &[(u32, u64)], names: &HashMap<u32, String>, n: usize) -> Vec<ProcInfo> {
+    let mut merged: HashMap<String, ProcInfo> = HashMap::new();
+    let mut add = |pid: u32, gpu: f32, mem: u64| {
+        let Some(name) = names.get(&pid) else { return };
+        let e = merged.entry(name.clone()).or_insert(ProcInfo { pid, name: name.clone(), cpu: 0.0, mem: 0, io: 0.0, gpu: 0.0, vram: 0 });
+        e.gpu = (e.gpu + gpu).min(1.0);
+        e.vram += mem;
+    };
+    for &(pid, g) in load {
+        add(pid, g, 0);
+    }
+    for &(pid, m) in vram {
+        add(pid, 0.0, m);
+    }
+    let mut v: Vec<ProcInfo> = merged.into_values().filter(|p| p.gpu >= 0.005 || p.vram >= 16 << 20).collect();
+    v.sort_by(|a, b| b.gpu.partial_cmp(&a.gpu).unwrap_or(std::cmp::Ordering::Equal).then(b.vram.cmp(&a.vram)));
+    v.truncate(n);
+    v
+}
+
 /// Terminate `pid` (the kill button in the popup). False when Windows refuses: system processes
 /// and processes of other users need elevation.
 pub fn kill(pid: u32) -> bool {
@@ -248,5 +278,24 @@ pub fn kill(pid: u32) -> bool {
         let ok = TerminateProcess(h, 1).is_ok();
         let _ = CloseHandle(h);
         ok
+    }
+}
+
+#[cfg(test)]
+mod gpu_tests {
+    use super::*;
+
+    #[test]
+    fn gpu_rows_merge_by_program_and_skip_idle_ones() {
+        let names: HashMap<u32, String> = [(1, "game.exe".to_string()), (2, "chrome.exe".to_string()), (3, "chrome.exe".to_string()), (4, "idle.exe".to_string())].into();
+        let load = vec![(1, 0.62), (2, 0.05), (3, 0.04), (4, 0.001), (99, 0.5)];
+        let vram = vec![(1, 2 << 30), (2, 300 << 20), (4, 1 << 20)];
+        let rows = top_gpu(&load, &vram, &names, 5);
+        // an unknown pid (gone) and an idle program are left out; chrome's two processes are one row
+        assert_eq!(rows.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), vec!["game.exe", "chrome.exe"]);
+        assert!((rows[1].gpu - 0.09).abs() < 1e-6);
+        assert_eq!(rows[0].vram, 2 << 30);
+        assert_eq!(rows[1].vram, 300 << 20);
+        assert_eq!(top_gpu(&load, &vram, &names, 1).len(), 1);
     }
 }

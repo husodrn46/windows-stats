@@ -26,10 +26,14 @@ pub enum Metric {
     CameraInUse,
     /// GB one program's memory grew by, steadily, over the last hours (a leak)
     MemGrowth,
+    /// GB free on the local drive with the least free space
+    DiskFree,
+    /// minutes the current internet outage has lasted
+    Offline,
 }
 
 impl Metric {
-    pub const ALL: &'static [Metric] = &[Metric::CpuLoad, Metric::CpuTemp, Metric::GpuLoad, Metric::GpuTemp, Metric::MemUsage, Metric::DiskTemp, Metric::BatteryLevel, Metric::MicInUse, Metric::CameraInUse, Metric::MemGrowth];
+    pub const ALL: &'static [Metric] = &[Metric::CpuLoad, Metric::CpuTemp, Metric::GpuLoad, Metric::GpuTemp, Metric::MemUsage, Metric::DiskTemp, Metric::BatteryLevel, Metric::MicInUse, Metric::CameraInUse, Metric::MemGrowth, Metric::DiskFree, Metric::Offline];
 
     /// Current value, or None when this machine does not measure it.
     pub fn value(self, m: &MetricsData) -> Option<f32> {
@@ -44,6 +48,8 @@ impl Metric {
             Metric::MicInUse => Some(m.mic_use.first().map_or(0.0, |u| u.secs as f32 / 60.0)),
             Metric::CameraInUse => m.camera_supported.then(|| m.camera_use.first().map_or(0.0, |u| u.secs as f32 / 60.0)),
             Metric::MemGrowth => Some(m.mem_growth.as_ref().map_or(0.0, |g| g.grown as f32 / GIB)),
+            Metric::DiskFree => m.low_drive.as_ref().map(|d| d.free as f32 / GIB),
+            Metric::Offline => (m.net_state != crate::metrics::online::State::Unknown).then(|| m.outage_secs.map_or(0.0, |s| s as f32 / 60.0)),
         }
     }
 
@@ -60,13 +66,15 @@ impl Metric {
             Metric::MicInUse => "alerts.mic_in_use",
             Metric::CameraInUse => "alerts.camera_in_use",
             Metric::MemGrowth => "alerts.mem_growth",
+            Metric::DiskFree => "alerts.disk_free",
+            Metric::Offline => "alerts.offline",
         }
     }
 
     /// The value already measures a span of time (minutes in use, growth over hours): the rule
     /// fires as soon as it passes the limit, with no extra duration to set.
     pub fn own_duration(self) -> bool {
-        self.is_capture() || self == Metric::MemGrowth
+        self.is_capture() || self == Metric::MemGrowth || self == Metric::Offline
     }
 
     /// Microphone / camera: the value is how long one program has been using the device, in
@@ -75,11 +83,12 @@ impl Metric {
         matches!(self, Metric::MicInUse | Metric::CameraInUse)
     }
 
-    /// The Windows privacy page a click on the card opens.
-    pub fn privacy_page(self) -> Option<&'static str> {
+    /// The Windows settings page a click on the card opens (privacy, storage).
+    pub fn settings_uri(self) -> Option<&'static str> {
         match self {
             Metric::MicInUse => Some("ms-settings:privacy-microphone"),
             Metric::CameraInUse => Some("ms-settings:privacy-webcam"),
+            Metric::DiskFree => Some("ms-settings:storagesense"),
             _ => None,
         }
     }
@@ -95,14 +104,18 @@ impl Metric {
 
     /// "85 °C", "90%", "30 min"
     pub fn format(self, v: f32) -> String {
-        if self.is_capture() {
+        if self.is_capture() || self == Metric::Offline {
             crate::i18n::tf("alerts.minutes", &[("n", &format!("{v:.0}"))])
         } else if self == Metric::MemGrowth {
             format!("{} GB", crate::util::format_decimal(v as f64, 1))
+        } else if self == Metric::DiskFree {
+            // "10 GB", "4,2 GB"
+            let whole = v >= 10.0 || (v - v.round()).abs() < 0.05;
+            format!("{} GB", if whole { format!("{v:.0}") } else { crate::util::format_decimal(v as f64, 1) })
         } else if self.is_temperature() {
             format!("{v:.0} \u{00B0}C")
         } else {
-            format!("{v:.0}%")
+            crate::i18n::percent(&format!("{v:.0}"))
         }
     }
 }
@@ -138,6 +151,8 @@ pub fn default_rules() -> Vec<Rule> {
         Rule { enabled: false, metric: Metric::MicInUse, above: true, threshold: 30.0, seconds: 0 },
         Rule { enabled: false, metric: Metric::CameraInUse, above: true, threshold: 30.0, seconds: 0 },
         Rule { enabled: false, metric: Metric::MemGrowth, above: true, threshold: 1.0, seconds: 0 },
+        Rule { enabled: false, metric: Metric::DiskFree, above: false, threshold: 10.0, seconds: 60 },
+        Rule { enabled: false, metric: Metric::Offline, above: true, threshold: 2.0, seconds: 0 },
     ]
 }
 
@@ -147,6 +162,10 @@ const GIB: f32 = 1024.0 * 1024.0 * 1024.0;
 fn hysteresis(rule: &Rule) -> f32 {
     if rule.metric == Metric::MemGrowth {
         0.25
+    } else if rule.metric == Metric::DiskFree {
+        2.0
+    } else if rule.metric == Metric::Offline {
+        0.5
     } else if rule.metric.is_temperature() {
         3.0
     } else {
@@ -222,7 +241,7 @@ impl Alerts {
 /// None when the per-process list was not sampled or nothing stands out.
 pub fn culprit(metric: Metric, m: &MetricsData) -> Option<(String, String)> {
     match metric {
-        Metric::CpuLoad => m.top_cpu.first().filter(|p| p.cpu >= 0.05).map(|p| (p.name.clone(), format!("{:.0}%", p.cpu * 100.0))),
+        Metric::CpuLoad => m.top_cpu.first().filter(|p| p.cpu >= 0.05).map(|p| (p.name.clone(), crate::util::format_pct(p.cpu))),
         Metric::MemUsage => m.top_mem.first().filter(|p| p.mem >= 64 * 1024 * 1024).map(|p| (p.name.clone(), crate::util::format_bytes(p.mem))),
         Metric::MicInUse | Metric::CameraInUse => {
             let list = if metric == Metric::MicInUse { &m.mic_use } else { &m.camera_use };
@@ -230,6 +249,7 @@ pub fn culprit(metric: Metric, m: &MetricsData) -> Option<(String, String)> {
             let names: Vec<&str> = list.iter().take(3).map(|u| u.app.as_str()).collect();
             Some((names.join(", "), format!("{}", first.secs / 60)))
         }
+        Metric::DiskFree => m.low_drive.as_ref().map(|d| (d.name.clone(), crate::util::format_bytes(d.free))),
         _ => None,
     }
 }
@@ -239,7 +259,7 @@ mod tests {
     use super::*;
 
     fn proc_info(name: &str, cpu: f32, mem: u64) -> crate::metrics::processes::ProcInfo {
-        crate::metrics::processes::ProcInfo { pid: 1, name: name.into(), cpu, mem, io: 0.0 }
+        crate::metrics::processes::ProcInfo { pid: 1, name: name.into(), cpu, mem, io: 0.0, gpu: 0.0, vram: 0 }
     }
 
     #[test]
@@ -264,6 +284,64 @@ mod tests {
         let mut off = rules.clone();
         off[0].enabled = false;
         assert!(!a.wants_processes(&off));
+    }
+
+    #[test]
+    fn disk_space_rule_fires_once_until_space_is_freed() {
+        use crate::metrics::drives::Drive;
+        let rules = vec![Rule { enabled: true, metric: Metric::DiskFree, above: false, threshold: 10.0, seconds: 60 }];
+        let mut a = Alerts::default();
+        let mut m = MetricsData::default();
+        // no local drive read: never measured, never fires
+        assert_eq!(Metric::DiskFree.value(&m), None);
+        let drive = |gb: f32| Drive { name: "C:".into(), label: String::new(), kind: "", fs: String::new(), readonly: false, free: (gb * GIB) as u64, total: 500 << 30 };
+        m.low_drive = Some(drive(25.0));
+        assert!(a.evaluate(&rules, &m, 60.0).is_empty());
+        m.low_drive = Some(drive(4.2));
+        // a minute below the limit: one card, naming the drive
+        assert!(a.evaluate(&rules, &m, 30.0).is_empty());
+        assert_eq!(a.evaluate(&rules, &m, 30.0).len(), 1);
+        assert_eq!(culprit(Metric::DiskFree, &m).map(|c| c.0), Some("C:".into()));
+        assert!(a.evaluate(&rules, &m, 60.0).is_empty());
+        // a little room back (within the 2 GB margin) does not re-arm it
+        m.low_drive = Some(drive(11.0));
+        a.evaluate(&rules, &m, 60.0);
+        m.low_drive = Some(drive(4.0));
+        assert!(a.evaluate(&rules, &m, 60.0).is_empty());
+        // freed for real, then filled again: a new card
+        m.low_drive = Some(drive(30.0));
+        a.evaluate(&rules, &m, 60.0);
+        m.low_drive = Some(drive(3.0));
+        assert_eq!(a.evaluate(&rules, &m, 60.0).len(), 1);
+        assert_eq!(Metric::DiskFree.format(10.0), "10 GB");
+        assert_eq!(Metric::DiskFree.settings_uri(), Some("ms-settings:storagesense"));
+    }
+
+    #[test]
+    fn offline_rule_fires_once_per_outage() {
+        use crate::metrics::online::State;
+        let rules = vec![Rule { enabled: true, metric: Metric::Offline, above: true, threshold: 2.0, seconds: 0 }];
+        let mut a = Alerts::default();
+        // not known yet: never measured
+        let mut m = MetricsData::default();
+        assert_eq!(Metric::Offline.value(&m), None);
+        m.net_state = State::Online;
+        assert_eq!(Metric::Offline.value(&m), Some(0.0));
+        m.net_state = State::NoInternet;
+        m.outage_secs = Some(90);
+        assert!(a.evaluate(&rules, &m, 5.0).is_empty());
+        m.outage_secs = Some(150);
+        assert_eq!(a.evaluate(&rules, &m, 5.0).len(), 1);
+        m.outage_secs = Some(600);
+        assert!(a.evaluate(&rules, &m, 5.0).is_empty());
+        // back online, then a new outage: a new card
+        m.net_state = State::Online;
+        m.outage_secs = None;
+        a.evaluate(&rules, &m, 5.0);
+        m.net_state = State::NoNetwork;
+        m.outage_secs = Some(130);
+        assert_eq!(a.evaluate(&rules, &m, 5.0).len(), 1);
+        assert_eq!(Metric::Offline.format(2.0), crate::i18n::tf("alerts.minutes", &[("n", "2")]));
     }
 
     #[test]

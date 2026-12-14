@@ -12,6 +12,7 @@ mod canvas;
 mod cli;
 mod collector;
 mod config;
+mod history;
 mod dwtext;
 mod i18n;
 mod install;
@@ -23,6 +24,7 @@ mod alerts;
 mod backdrop;
 mod popup;
 mod sensorhost;
+mod stability;
 mod settings;
 mod procicon;
 mod taskbar;
@@ -80,6 +82,9 @@ const UPDATE_TIMER_MS: u32 = 15 * 60 * 1000;
 /// optional updates: the one-time question, a few seconds after the first start of this version
 const TIMER_UPDATE_ASK: usize = 12;
 const UPDATE_ASK_MS: u32 = 8000;
+/// the one-time "what's new" card, a few seconds after the first start of a version with news
+const TIMER_NEWS: usize = 14;
+const NEWS_MS: u32 = 4000;
 /// auto mode, floating because the taskbar refused the strip: how often embedding is retried
 const EMBED_RETRY: std::time::Duration = std::time::Duration::from_secs(60);
 
@@ -166,6 +171,8 @@ struct App {
     watching_processes: bool,
     /// the Windows privacy page a click on a microphone / camera card opens
     toast_uri: Option<&'static str>,
+    /// the stability record was looked at once this run (a card for a new unexpected restart)
+    stability_checked: bool,
     settings: settings::Settings,
     /// optional updates: what Settings > About shows and what is running
     update: update::State,
@@ -324,6 +331,12 @@ fn main() {
             cfg.save();
         }
     }
+    // remember the version that runs; an update to a release with news shows its card once
+    let news = update::news_due(first_run, &cfg.seen_version, update::current());
+    if cfg.seen_version != about::VERSION {
+        cfg.seen_version = about::VERSION.to_string();
+        cfg.save();
+    }
     let widgets = widgets::build(&cfg.widgets);
     let popup = Popup::new(hinstance, CLASS_POPUP, backdrop::Opacity::from_config(&cfg.popup_opacity)).expect("popup window");
     let about = About::new(hinstance, CLASS_ABOUT).expect("about window");
@@ -367,6 +380,7 @@ fn main() {
             toast_panel: None,
             watching_processes: false,
             toast_uri: None,
+            stability_checked: false,
             settings,
             update: update::State::Idle,
             update_retry_at: std::time::Instant::now(),
@@ -399,6 +413,9 @@ fn main() {
         SetTimer(hidden, TIMER_UPDATE, UPDATE_TIMER_MS, None);
         if cfg.update_check.is_none() {
             SetTimer(hidden, TIMER_UPDATE_ASK, UPDATE_ASK_MS, None);
+        }
+        if news {
+            SetTimer(hidden, TIMER_NEWS, NEWS_MS, None);
         }
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).into() {
@@ -678,6 +695,7 @@ impl App {
             }
             self.last_data = std::time::Instant::now();
             self.check_alerts();
+            self.check_stability();
             self.debug_samples += 1;
             // the settings show the helper's state: redraw them when it changes; the AI page
             // shows a running session's figures: redraw it with every sample
@@ -718,10 +736,11 @@ impl App {
             let metric = t(f.rule.metric.key());
             let (value, limit) = (f.rule.metric.format(f.value), f.rule.metric.format(f.rule.threshold));
             let secs = f.rule.seconds.to_string();
-            let key = if f.rule.above { "alerts.fired_above" } else { "alerts.fired_below" };
+            // the card title names the metric, so the text does not repeat it
+            let key = if f.rule.above { "alerts.card_above" } else { "alerts.card_below" };
             let mut body = i18n::tf(key, &[("metric", &metric), ("limit", &limit), ("value", &value), ("seconds", &secs)]);
             self.toast_panel = None;
-            self.toast_uri = f.rule.metric.privacy_page();
+            self.toast_uri = f.rule.metric.settings_uri();
             if f.rule.metric.is_capture() {
                 // "The microphone has been in use for 34 min" / "In use by: Zoom"
                 let names = alerts::culprit(f.rule.metric, &self.metrics).map(|c| c.0).unwrap_or_default();
@@ -730,8 +749,17 @@ impl App {
                     body.push('\n');
                     body.push_str(&i18n::tf("alerts.used_by", &[("name", &names)]));
                 }
-                body.push('\n');
-                body.push_str(&t("alerts.click_privacy"));
+            } else if f.rule.metric == alerts::Metric::Offline {
+                // "No internet for 3 min: connected to the network, but the internet cannot be reached."
+                let network = self.metrics.outages.last().map_or(true, |o| o.network);
+                let why = t(if network { "online.why_no_internet" } else { "online.why_no_network" });
+                body = i18n::tf("alerts.fired_offline", &[("minutes", &format!("{:.0}", f.value)), ("why", &why)]);
+                self.toast_panel = Some(Kind::Net);
+            } else if f.rule.metric == alerts::Metric::DiskFree {
+                // "Only 4.2 GB free left on C: (limit 10 GB)"
+                if let Some((drive, free)) = alerts::culprit(f.rule.metric, &self.metrics) {
+                    body = i18n::tf("alerts.fired_disk", &[("drive", &drive), ("free", &free), ("limit", &limit)]);
+                }
             } else if f.rule.metric == alerts::Metric::MemGrowth {
                 // "chrome.exe keeps growing in memory: up 1.2 GB in 2 h, now 3.4 GB"
                 if let Some(g) = self.metrics.mem_growth.clone() {
@@ -742,23 +770,17 @@ impl App {
                         &[("name", &g.name), ("grown", &util::format_bytes(g.grown)), ("hours", &hours), ("now", &util::format_bytes(g.now))],
                     );
                 }
-                body.push('\n');
-                body.push_str(&t("alerts.click_details"));
                 self.toast_panel = Some(Kind::Mem);
             } else if f.rule.metric.names_culprit() {
                 if let Some((name, amount)) = alerts::culprit(f.rule.metric, &self.metrics) {
                     body.push('\n');
                     body.push_str(&i18n::tf("alerts.culprit", &[("name", &name), ("value", &amount)]));
                 }
-                body.push('\n');
-                body.push_str(&t("alerts.click_details"));
                 self.toast_panel = Some(if f.rule.metric == alerts::Metric::CpuLoad { Kind::Cpu } else { Kind::Mem });
             }
             log!("alert: {}", body.replace('\n', " "));
-            let theme = self.theme();
-            let light = self.is_light();
-            self.toast.show(&theme, light, &t("alerts.title"), &body);
             self.toast_page = None;
+            self.show_card(&metric, &body, toast::Tone::Warning);
         }
         // sample the process lists only while a CPU / memory rule is counting towards firing
         let want = self.alerts.wants_processes(&self.cfg.alerts);
@@ -784,7 +806,7 @@ impl App {
     fn update_timer(&mut self) {
         if !self.update_cleaned {
             self.update_cleaned = true;
-            update::clean_temp();
+            update::clean_leftovers();
         }
         let now = std::time::Instant::now();
         if update::due(self.cfg.update_check, self.cfg.update_last_check, update::now_secs()) && now >= self.update_retry_at && !self.update.busy() {
@@ -871,26 +893,97 @@ impl App {
             Some(m) => format!("{runtime} \u{00B7} {m}"),
             None => runtime.to_string(),
         };
-        let theme = self.theme();
-        let light = self.is_light();
-        self.toast.show(&theme, light, &i18n::tf("ai.started_title", &[("name", &name)]), &t("ai.started_body"));
         self.toast_page = Some(settings::PAGE_AI);
+        self.show_card(&i18n::tf("ai.started_title", &[("name", &name)]), &t("ai.started_body"), toast::Tone::Info);
     }
 
     /// The card in the corner: a session ended, with its peaks.
     fn ai_card_ended(&mut self, s: &aiwatch::Session) {
-        let theme = self.theme();
-        let light = self.is_light();
-        self.toast.show(&theme, light, &i18n::tf("ai.ended_title", &[("name", &aiwatch::title(s))]), &aiwatch::summary(s));
         self.toast_page = Some(settings::PAGE_AI);
+        self.show_card(&i18n::tf("ai.ended_title", &[("name", &aiwatch::title(s))]), &aiwatch::summary(s), toast::Tone::Info);
+    }
+
+    /// The card in the corner, once after an update: what this version adds. A click opens
+    /// Settings > Notifications, where the new rules are switched on.
+    fn show_news(&mut self) {
+        // a card already on screen (an unexpected restart) goes first; the news a little later
+        if self.toast.visible {
+            unsafe {
+                SetTimer(self.hidden, TIMER_NEWS, 15_000, None);
+            }
+            return;
+        }
+        // the 0.2.0 news is about the look: nothing to open, no buttons
+        self.toast_page = None;
+        self.toast_panel = None;
+        self.toast_uri = None;
+        self.show_card(&i18n::tf("news.title", &[("version", about::VERSION)]), &t("news.body"), toast::Tone::Info);
+    }
+
+    /// Once per run, with the first record of unexpected restarts: a card for a new one (when
+    /// they are on), then remember the newest so it is told once.
+    fn check_stability(&mut self) {
+        if self.stability_checked {
+            return;
+        }
+        let Some(list) = self.metrics.stability.clone() else { return };
+        self.stability_checked = true;
+        let now = update::now_secs();
+        if self.cfg.stability_cards {
+            if let Some(s) = stability::to_report(&list, self.cfg.stability_seen, now) {
+                // "Blue screen · 4.12 10:59" / "Windows stopped with 0x139 (...)." / "7th time in 30 days."
+                let when = aiwatch::when(s.at);
+                let (title, mut body) = if s.stop != 0 {
+                    (i18n::tf("stability.card_blue_title", &[("when", &when)]), i18n::tf("stability.card_blue_body", &[("code", &stability::stop_text(s.stop))]))
+                } else {
+                    (i18n::tf("stability.card_restart_title", &[("when", &when)]), t("stability.card_restart_body"))
+                };
+                body.push('\n');
+                body.push_str(&i18n::tf("stability.count", &[("n", &list.len().to_string())]));
+                log!("stability: {title}: {}", body.replace('\n', " "));
+                self.toast_page = None;
+                self.toast_panel = None;
+                self.toast_uri = Some(stability::RELIABILITY);
+                self.show_card(&title, &body, toast::Tone::Warning);
+            }
+        }
+        if let Some(newest) = list.first() {
+            if newest.at > self.cfg.stability_seen {
+                self.cfg.stability_seen = newest.at;
+                self.cfg.save();
+            }
+        }
     }
 
     /// The card in the corner: a new version; clicking it opens Settings > About.
     fn show_update_toast(&mut self, r: &update::Release) {
+        self.toast_page = Some(settings::PAGE_ABOUT);
+        self.show_card(&i18n::tf("update.toast_title", &[("version", &r.name)]), &t("update.toast_body"), toast::Tone::Info);
+    }
+
+    /// Show a card; its action button is named after what a click does (set `toast_page`,
+    /// `toast_panel` or `toast_uri` first).
+    fn show_card(&mut self, title: &str, body: &str, tone: toast::Tone) {
+        let action = if let Some(page) = self.toast_page {
+            Some(match page {
+                settings::PAGE_ALERTS => t("toast.notifications"),
+                settings::PAGE_AI => t("toast.ai"),
+                settings::PAGE_ABOUT => t("toast.update"),
+                _ => t("toast.details"),
+            })
+        } else if let Some(kind) = self.toast_panel {
+            Some(if kind == Kind::Net { t("toast.network") } else { t("toast.details") })
+        } else {
+            self.toast_uri.map(|uri| match uri {
+                stability::RELIABILITY => t("toast.reliability"),
+                "ms-settings:storagesense" => t("toast.storage"),
+                u if u.starts_with("ms-settings:privacy") => t("toast.privacy"),
+                _ => t("toast.details"),
+            })
+        };
         let theme = self.theme();
         let light = self.is_light();
-        self.toast.show(&theme, light, &i18n::tf("update.toast_title", &[("version", &r.name)]), &t("update.toast_body"));
-        self.toast_page = Some(settings::PAGE_ABOUT);
+        self.toast.show(&theme, light, title, body, tone, action.as_deref());
     }
 
     /// Latency rows: the ping thread's last readings go into the snapshot the popup draws.
@@ -1203,10 +1296,10 @@ impl App {
             Effect::AiClear => aiwatch::clear(),
             Effect::McpCopy => {
                 let ok = util::set_clipboard(&mcp_config());
-                let theme = self.theme();
-                let light = self.is_light();
-                self.toast.show(&theme, light, "Windows Stats", &t(if ok { "ai.mcp_copied" } else { "ai.mcp_copy_failed" }));
                 self.toast_page = None;
+                self.toast_panel = None;
+                self.toast_uri = None;
+                self.show_card("Windows Stats", &t(if ok { "ai.mcp_copied" } else { "ai.mcp_copy_failed" }), toast::Tone::Info);
             }
             Effect::UpdateInstall => {
                 if let update::State::Available(r) = &self.update {
@@ -1562,6 +1655,12 @@ unsafe extern "system" fn hidden_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, l
                 TIMER_UPDATE => {
                     with_app(|app| app.update_timer());
                 }
+                TIMER_NEWS => {
+                    unsafe {
+                        let _ = KillTimer(hwnd, TIMER_NEWS);
+                    }
+                    with_app(|app| app.show_news());
+                }
                 TIMER_GLIDE => {
                     with_app(|app| app.glide_frame());
                 }
@@ -1779,15 +1878,26 @@ unsafe extern "system" fn toast_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
             LRESULT(0)
         }
         WM_LBUTTONUP => {
+            let (x, y) = ((lparam.0 & 0xFFFF) as i16 as i32, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32);
             with_app(|app| {
+                let close = app.toast.on_close(x, y);
                 app.toast.hide();
-                if let Some(page) = app.toast_page.take() {
+                if close {
+                    // Close: the card goes, nothing opens
+                    app.toast_page = None;
+                    app.toast_panel = None;
+                    app.toast_uri = None;
+                } else if let Some(page) = app.toast_page.take() {
                     app.settings.page = page;
                     app.open_settings();
                 } else if let Some(kind) = app.toast_panel.take() {
                     app.open_panel(kind);
                 } else if let Some(uri) = app.toast_uri.take() {
-                    shell_open(uri);
+                    if uri == stability::RELIABILITY {
+                        open_reliability();
+                    } else {
+                        shell_open(uri);
+                    }
                 }
             });
             LRESULT(0)
@@ -1937,6 +2047,14 @@ unsafe extern "system" fn popup_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lp
 }
 
 /// Open a file, folder or URL with its default program.
+/// Windows Reliability Monitor: the crash and restart history Windows keeps (perfmon /rel).
+fn open_reliability() {
+    let (verb, file, args) = (wide("open"), wide("perfmon.exe"), wide("/rel"));
+    unsafe {
+        ShellExecuteW(None, pcwstr(&verb), pcwstr(&file), pcwstr(&args), PCWSTR::null(), SW_SHOWNORMAL);
+    }
+}
+
 fn shell_open(target: &str) {
     let verb = wide("open");
     let t = wide(target);
@@ -2437,6 +2555,15 @@ impl App {
             popup::Action::AccessoryPage(next) => {
                 self.popup.change_accessory_page(*next, self.metrics.accessory_batteries.len());
                 self.render_popup(false);
+                return;
+            }
+            popup::Action::Range(day) => {
+                self.popup.day = *day;
+                self.render_popup(false);
+                return;
+            }
+            popup::Action::Reliability => {
+                open_reliability();
                 return;
             }
             popup::Action::Copy(text) => {

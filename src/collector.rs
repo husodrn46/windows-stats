@@ -35,6 +35,8 @@ pub struct Settings {
     pub capture: bool,
     /// the memory-growth alert rule is on
     pub growth: bool,
+    /// keep the minute history (files next to the settings)
+    pub history: bool,
 }
 
 impl Settings {
@@ -52,6 +54,7 @@ impl Settings {
             ai_processes: cfg.ai_processes.clone(),
             capture: cfg.alerts.iter().any(|r| r.enabled && r.metric.is_capture()),
             growth: cfg.alerts.iter().any(|r| r.enabled && r.metric == crate::alerts::Metric::MemGrowth),
+            history: cfg.history,
         }
     }
 }
@@ -164,6 +167,15 @@ fn run(rx: Receiver<Cmd>, latest: Arc<Mutex<Option<MetricsData>>>, posted: Arc<A
     let mut capture_at = Instant::now();
     let mut mic = crate::metrics::capture::MicWatch::default();
     let started = Instant::now();
+    // free space of the local drives: once a minute (a handful of cheap calls)
+    let mut drive_at = Instant::now();
+    // unexpected restarts from the System event log: at start and every half hour
+    let mut stability_at = Instant::now();
+    // the internet connection (Windows' own check) every 5 s; outages are kept for a week
+    let mut online = crate::metrics::online::Watch::default();
+    // the minute history: every sample is summed, a minute is written when it is complete
+    let mut history = crate::history::Recorder::default();
+    let mut online_at = Instant::now();
     // memory growth: a process sample every 10 minutes while the rule is on
     let mut growth = crate::metrics::growth::Growth::default();
     let mut growth_at = Instant::now();
@@ -230,6 +242,8 @@ fn run(rx: Receiver<Cmd>, latest: Arc<Mutex<Option<MetricsData>>>, posted: Arc<A
                     suspended = false;
                     accessories.invalidate();
                     metrics.update(false);
+                    history.pause();
+                    online.resumed(crate::update::now_secs());
                     next = Instant::now() + interval(&settings);
                     crate::log!("collector: resumed");
                 }
@@ -281,6 +295,25 @@ fn run(rx: Receiver<Cmd>, latest: Arc<Mutex<Option<MetricsData>>>, posted: Arc<A
                         mic.clear();
                         metrics.data.mic_use.clear();
                         metrics.data.camera_use.clear();
+                    }
+                    if history.sample(crate::update::now_secs(), &metrics.data, settings.history) {
+                        metrics.data.history = history.last24.clone();
+                    }
+                    if Instant::now() >= online_at {
+                        online_at = Instant::now() + Duration::from_secs(5);
+                        let now = crate::update::now_secs();
+                        online.tick(now);
+                        metrics.data.net_state = online.state;
+                        metrics.data.outages = online.list(now);
+                        metrics.data.outage_secs = online.current(now).map(|o| o.secs(now));
+                    }
+                    if Instant::now() >= stability_at {
+                        stability_at = Instant::now() + Duration::from_secs(1800);
+                        metrics.data.stability = crate::stability::recent();
+                    }
+                    if Instant::now() >= drive_at {
+                        drive_at = Instant::now() + Duration::from_secs(60);
+                        metrics.data.low_drive = crate::metrics::drives::lowest_fixed();
                     }
                     if settings.growth {
                         if Instant::now() >= growth_at {

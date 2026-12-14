@@ -71,8 +71,18 @@ pub fn run(args: &[String]) -> bool {
             crate::install::install(args.iter().any(|a| a == "--quiet"));
             true
         }
+        "--updated" => {
+            // started from the installation by the copy that just swapped this release in:
+            // take over from it, then start normally
+            match args.get(1).and_then(|p| p.parse::<u32>().ok()) {
+                Some(pid) => crate::install::updated(pid),
+                None => crate::log!("--updated without the process id of the previous copy"),
+            }
+            false
+        }
         "--update" => {
-            // started by the running copy after it downloaded and verified this release
+            // versions up to 0.2.0: started from %TEMP% by the running copy after it downloaded
+            // and verified this release
             crate::i18n::set_language(&crate::config::Config::load_readonly().language);
             match args.get(1).and_then(|p| p.parse::<u32>().ok()) {
                 Some(pid) => crate::install::update(pid),
