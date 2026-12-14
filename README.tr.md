@@ -9,17 +9,23 @@ uygulaması. macOS'taki [Stats](https://github.com/exelban/stats) uygulamasında
 [winstats](https://github.com/mgvs/winstats) (Oleksandr Zhabotynskyi, MIT) temel alınarak
 geliştirilmiştir.
 
-<p align="center"><img src="docs/images/windows-stats.png" width="425" alt="Görev çubuğunda Windows Stats: canlı CPU, RAM, GPU, ağ ve disk göstergeleri ve tıklayınca açılan CPU ayrıntı paneli"></p>
+<p align="center"><img src="docs/images/windows-stats.png" width="600" alt="Görev çubuğunda Windows Stats: küçük bir analog cihaz gibi görünen CPU ayrıntı paneli ve altında, LCD camın üstünde canlı CPU, RAM, ağ ve disk göstergelerinin yanında yürüyen Tuş"></p>
 
 - **Görev çubuğunun içinde** çalışan şerit: CPU (çekirdek başına çubuklar, P/E çekirdek ayrımı,
   geçmiş grafiği), GPU, RAM, disk, ağ, pil ve sıcaklık widget'ları; CPU, RAM ve GPU için halka
   göstergeler. Windows görev çubuğuna gömmeye izin vermezse aynı yerde **yüzen** şerit olarak
   çalışır.
+- **Kendine özgü görünüm**: şerit, paneller, Ayarlar ve bildirim kartları küçük bir analog cihaz
+  gibi görünür: noktalı rakamlarla koyu LCD cam, fiziksel tuşlar ve LED'ler; açık ve koyu temada.
+  LCD vurgu renginde (varsayılan turuncu) yanar.
+- **Tuş** (isteğe bağlı): şeritte işlemci yükü arttıkça hızlanan, bilgisayar boştayken uyuyan,
+  işlemci sıcaklık uyarısında ısınan ve internet gidince bağlantısını kaybeden küçük bir maskot.
+  Üstüne tıklayınca CPU paneli açılır. Ayarlar > Widget'lar.
 - Widget'a tıklayınca **ayrıntılı panel**: geçmiş grafikleri, en çok kaynak kullanan işlemler (ekran kartını kullanan programlar ve video bellekleri dahil),
   çekirdekler ve frekanslar, bellek modülleri, fiziksel diskler (SSD/HDD, sıcaklık), sürücüler, ağ
   bağdaştırıcıları (Wi-Fi ağı, IP, MAC, hız), pil, sensörler.
 - **Ayarlar penceresi** (sağ tık > Ayarlar…): widget seçimi ve sıralaması, renkler, tema
-  (sistem/koyu/açık), yazı ve grafik boyutları, grafik biçimi (alan ya da noktalı), güncelleme aralığı (0,5 / 1 / 2 / 5 sn), konum,
+  (sistem/koyu/açık), yazı ve grafik boyutları, grafik biçimi (noktalı ya da alan), güncelleme aralığı (0,5 / 1 / 2 / 5 sn), konum,
   Windows ile başlatma, eşik bildirimleri, sensörler, gizlilik.
 - **Bluetooth aksesuar pilleri**: Windows'un pil yüzdesini bildirdiği bağlı Bluetooth cihazlar Pil
   panelinde görünür; Ayarlar > Widget'lar'dan en fazla ikisini şeride sabitleyebilirsiniz. Üretici
@@ -61,11 +67,11 @@ bağdaştırıcı bilgileri ve sürücü etiketleri gizlendi; kapatılan alanlar
 
 **Görev çubuğu şeridi**
 
-![CPU, bellek, ağ ve disk etkinliğini gösteren Windows Stats şeridi](docs/images/strip.png)
+![LCD camın üstünde Windows Stats şeridi: Tuş, ardından noktalı grafiklerle CPU, bellek, ağ ve disk etkinliği](docs/images/strip.png)
 
-**Grafik biçimi: Noktalı** (Ayarlar > Görünüm) seçildiğinde geçmiş grafikleri küçük bir LCD ekran gibi görünür:
+**Grafik biçimi: Alan** (Ayarlar > Görünüm) seçildiğinde geçmiş grafikleri nokta yerine dolgulu çizgi olur:
 
-![İşlemci, bellek, ağ ve disk geçmiş grafikleri noktalı çizilmiş bir şerit](docs/images/strip-dots.png)
+![Geçmiş grafikleri dolgulu çizgiyle çizilmiş aynı şerit](docs/images/strip-area.png)
 
 | İşlemci | Bellek |
 |---|---|
