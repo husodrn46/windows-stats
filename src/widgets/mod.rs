@@ -63,7 +63,7 @@ impl Theme {
     }
     /// Widget text font, scaled by the Font size setting.
     fn font(&self, dip: f32, weight: i32) -> FontSpec {
-        FontSpec { px: self.s(dip * self.font_scale), weight }
+        FontSpec { px: self.s(dip * self.font_scale), weight, mono: false }
     }
     /// The caption of a widget in the UI language: a short word such as "CPU", "DİSK", "AĞ".
     pub fn label(&self, k: Kind) -> String {
@@ -140,7 +140,7 @@ pub const PALETTE: &[(&str, &str, Color)] = &[
     ("blue", "colour.blue", BLUE),
     ("green", "colour.green", Color::rgb(0x34, 0xC7, 0x59)),
     ("red", "colour.red", Color::rgb(0xFF, 0x3B, 0x30)),
-    ("orange", "colour.orange", Color::rgb(0xFF, 0x95, 0x00)),
+    ("orange", "colour.orange", crate::analog::ORANGE),
     ("yellow", "colour.yellow", Color::rgb(0xFF, 0xCC, 0x00)),
     ("purple", "colour.purple", Color::rgb(0xAF, 0x52, 0xDE)),
     ("pink", "colour.pink", Color::rgb(0xFF, 0x2D, 0x55)),
@@ -548,7 +548,7 @@ impl Widget for Ring {
             None => "--".into(),
         };
         // sized to the ring, not to the Font size setting, so "100" always fits inside
-        let f = FontSpec { px: (d * 0.37).round() as i32, weight: FW_SEMIBOLD };
+        let f = FontSpec { px: (d * 0.37).round() as i32, weight: FW_SEMIBOLD, mono: false };
         let (tw, th) = c.measure_text(&text, f);
         let col = match v {
             Some(v) => t.value_color(self.0, v),

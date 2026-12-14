@@ -125,7 +125,7 @@ impl Default for Config {
             labels: true,
             utilization_colors: false,
             disk: "C:".into(),
-            accent: "blue".into(),
+            accent: "orange".into(),
             colors: BTreeMap::new(),
             theme: "auto".into(),
             popup_opacity: "system".into(),
@@ -259,6 +259,19 @@ impl Config {
         }
     }
 
+    /// 0.3.0 took the Analog look, whose colour is orange: a config last run by an older
+    /// version that still has the old default accent (blue) switches to it, once (`current`
+    /// is the running version, which is remembered as seen afterwards).
+    pub fn adopt_analog_accent(&mut self, current: crate::update::Version) -> bool {
+        const ANALOG: crate::update::Version = (0, 3, 0);
+        let old = crate::update::parse_version(&self.seen_version).is_none_or(|v| v < ANALOG);
+        if current >= ANALOG && old && self.accent == "blue" {
+            self.accent = "orange".into();
+            return true;
+        }
+        false
+    }
+
     /// Toggle a pin without replacing another device when the two-slot limit is reached.
     pub fn toggle_accessory_pin(&mut self, id: &str) {
         if self.accessory_pins.iter().any(|p| p == id) {
@@ -305,6 +318,20 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn analog_accent_replaces_the_old_default_once() {
+        let mut c = super::Config { seen_version: "0.2.2".into(), accent: "blue".into(), ..Default::default() };
+        assert!(!c.adopt_analog_accent((0, 2, 9)), "not before 0.3.0 runs");
+        assert!(c.adopt_analog_accent((0, 3, 0)));
+        assert_eq!(c.accent, "orange");
+        // a choice made in 0.3.0 or later stays, as does any other colour
+        let mut c = super::Config { seen_version: "0.3.0".into(), accent: "blue".into(), ..Default::default() };
+        assert!(!c.adopt_analog_accent((0, 3, 1)));
+        let mut c = super::Config { seen_version: "0.2.2".into(), accent: "green".into(), ..Default::default() };
+        assert!(!c.adopt_analog_accent((0, 3, 0)));
+        assert_eq!(c.accent, "green");
+    }
+
     use super::*;
 
     #[test]

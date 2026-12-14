@@ -207,8 +207,8 @@ impl Settings {
 
         // navigation column on top of everything scrolled under it
         self.canvas.fill_rect(0, 0, nav, h, pal.nav);
-        let nf = FontSpec { px: th.s(13.0), weight: FW_NORMAL };
-        let tf = FontSpec { px: th.s(18.0), weight: FW_SEMIBOLD };
+        let nf = FontSpec { px: th.s(13.0), weight: FW_NORMAL, mono: false };
+        let tf = FontSpec { px: th.s(18.0), weight: FW_SEMIBOLD, mono: false };
         self.canvas.draw_text("Windows Stats", th.s(20.0), th.s(18.0), tf, th.text);
         let mut y = th.s(64.0);
         let item_h = th.s(36.0);
@@ -228,7 +228,7 @@ impl Settings {
             self.hits.push(Hit { rect: r, effect: Effect::Page(i) });
             y += item_h + th.s(2.0);
         }
-        let vf = FontSpec { px: th.s(11.0), weight: FW_NORMAL };
+        let vf = FontSpec { px: th.s(11.0), weight: FW_NORMAL, mono: false };
         let ver = tf_ver();
         let vh = self.canvas.measure_text(&ver, vf).1;
         self.canvas.draw_text(&ver, th.s(20.0), h - vh - th.s(14.0), vf, th.dim);
@@ -284,7 +284,7 @@ struct Ui<'a> {
 
 impl Ui<'_> {
     fn f(&self, dip: f32, weight: i32) -> FontSpec {
-        FontSpec { px: self.t.s(dip), weight }
+        FontSpec { px: self.t.s(dip), weight, mono: false }
     }
 
     fn hovered(&self, r: &RECT) -> bool {

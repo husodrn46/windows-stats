@@ -81,24 +81,6 @@ pub fn mode_for(native: Mode, opacity: Opacity) -> Mode {
     }
 }
 
-/// What this Windows supports; WINSTATS_BACKDROP=layered|accent|system overrides it.
-pub fn mode() -> Mode {
-    match std::env::var("WINSTATS_BACKDROP").as_deref() {
-        Ok("layered") => return Mode::Layered,
-        Ok("accent") => return Mode::Accent,
-        Ok("system") => return Mode::System,
-        _ => {}
-    }
-    let build = crate::util::windows_build();
-    if build >= 22621 {
-        Mode::System
-    } else if build >= 17134 && set_accent_fn().is_some() {
-        Mode::Accent
-    } else {
-        Mode::Layered
-    }
-}
-
 /// The framed window would get the heavy shadow of an application window from DWM; the popup
 /// draws its own soft one (a layered window underneath, see popup.rs), like the system flyouts.
 unsafe fn no_dwm_shadow(hwnd: HWND) {

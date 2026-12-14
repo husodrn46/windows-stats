@@ -15,11 +15,19 @@ use windows::core::{implement, IUnknown, Result, PCWSTR};
 use windows::Win32::Foundation::{BOOL, RECT};
 use windows::Win32::Graphics::DirectWrite::*;
 
-/// Font size in pixels (em height) and weight (400 normal, 600 semibold...).
+/// Font size in pixels (em height), weight (400 normal, 600 semibold...) and whether the
+/// monospaced family is wanted (engraved caps labels of the panels).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct FontSpec {
     pub px: i32,
     pub weight: i32,
+    pub mono: bool,
+}
+
+impl FontSpec {
+    pub const fn mono(px: i32, weight: i32) -> Self {
+        Self { px, weight, mono: true }
+    }
 }
 
 /// Coverage of a rendered string. `x0`, `y0` place the mask relative to the layout's top-left
@@ -113,6 +121,9 @@ impl IDWriteTextRenderer_Impl for MaskRenderer_Impl {
 const FAMILY_SMALL: &str = "Segoe UI Variable Small";
 const FAMILY_TEXT: &str = "Segoe UI Variable Text";
 const FAMILY_FALLBACK: &str = "Segoe UI";
+/// Monospaced family: Cascadia Mono where installed (Windows 11), else Consolas (every Windows).
+const FAMILY_MONO: &str = "Cascadia Mono";
+const FAMILY_MONO_FALLBACK: &str = "Consolas";
 /// Below this pixel size the "Small" optical size is used.
 const SMALL_BELOW_PX: i32 = 13;
 
@@ -123,6 +134,8 @@ pub struct TextEngine {
     factory: IDWriteFactory2,
     /// (family for small sizes, family for larger sizes), wide and null-terminated
     families: (Vec<u16>, Vec<u16>),
+    /// monospaced family, wide and null-terminated; not changed by `set_family`
+    mono: Vec<u16>,
     formats: HashMap<FontSpec, IDWriteTextFormat>,
     typography: Option<IDWriteTypography>,
     renderer: IDWriteTextRenderer,
@@ -162,6 +175,7 @@ impl TextEngine {
         unsafe {
             let factory: IDWriteFactory2 = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED).ok()?;
             let families = default_families(&factory);
+            let mono = wide(if has_family(&factory, FAMILY_MONO) { FAMILY_MONO } else { FAMILY_MONO_FALLBACK });
             // tabular figures: numbers keep their width as they change, nothing jiggles
             let typography = factory.CreateTypography().ok();
             if let Some(t) = &typography {
@@ -170,7 +184,7 @@ impl TextEngine {
             let out = Rc::new(RefCell::new(Vec::new()));
             let renderer: IDWriteTextRenderer = MaskRenderer { factory: factory.clone(), out: out.clone() }.into();
             crate::log!("text: DirectWrite, {}", String::from_utf16_lossy(&families.1[..families.1.len() - 1]));
-            Some(Self { factory, families, formats: HashMap::new(), typography, renderer, out, measured: HashMap::new(), masks: HashMap::new() })
+            Some(Self { factory, families, mono, formats: HashMap::new(), typography, renderer, out, measured: HashMap::new(), masks: HashMap::new() })
         }
     }
 
@@ -201,7 +215,13 @@ impl TextEngine {
         if let Some(f) = self.formats.get(&spec) {
             return Some(f.clone());
         }
-        let family = if spec.px < SMALL_BELOW_PX { &self.families.0 } else { &self.families.1 };
+        let family = if spec.mono {
+            &self.mono
+        } else if spec.px < SMALL_BELOW_PX {
+            &self.families.0
+        } else {
+            &self.families.1
+        };
         let locale = wide("");
         let f = unsafe {
             self.factory
@@ -354,7 +374,7 @@ mod tests {
     #[test]
     fn renders_turkish_text() {
         let Some(mut e) = TextEngine::new() else { return };
-        let spec = FontSpec { px: 12, weight: 400 };
+        let spec = FontSpec { px: 12, weight: 400, mono: false };
         let (w, h) = e.measure("İşlemci çğüşöı", spec);
         assert!(w > 40 && h >= 12, "{w}x{h}");
         let m = e.render("İşlemci", spec).expect("mask");
@@ -366,7 +386,7 @@ mod tests {
     #[test]
     fn digits_are_tabular() {
         let Some(mut e) = TextEngine::new() else { return };
-        let spec = FontSpec { px: 11, weight: 600 };
+        let spec = FontSpec { px: 11, weight: 600, mono: false };
         assert_eq!(e.measure("11.1", spec).0, e.measure("88.8", spec).0);
     }
 }

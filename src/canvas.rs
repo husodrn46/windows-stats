@@ -312,28 +312,6 @@ impl Canvas {
         }
     }
 
-    /// Two series in one box, `a` first, both filled with `fill` opacity under their line. As
-    /// dots each column shows the smaller value in front and the rest of the larger one above
-    /// it, so neither series hides the other.
-    pub fn area_chart_pair(&mut self, (x, y, w, h): (i32, i32, i32, i32), a: &[f32], b: &[f32], (ca, cb): (Color, Color), fill: f32, line_w: f32) {
-        if !DOT_CHARTS.with(|d| d.get()) {
-            self.area_chart(x, y, w, h, a, ca, ca.alpha(fill), line_w, false);
-            self.area_chart(x, y, w, h, b, cb, cb.alpha(fill), line_w, false);
-            return;
-        }
-        let rect = (x, y, w, h);
-        let Some(g) = DotGrid::new(rect, line_w) else { return };
-        let (la, lb) = (g.lit(rect, a, false), g.lit(rect, b, false));
-        let unlit = ca.alpha(0.12);
-        for (col, (&na, &nb)) in (0..).zip(la.iter().zip(&lb)) {
-            let (front, back) = if na <= nb { (ca, cb) } else { (cb, ca) };
-            for row in 0..g.rows {
-                let c = if row < na.min(nb) { front } else if row < na.max(nb) { back } else { unlit };
-                self.dot(&g, col, row, false, c);
-            }
-        }
-    }
-
     /// One dot of a dot chart; row 0 sits on the baseline (the top edge when `down`).
     fn dot(&mut self, g: &DotGrid, col: i32, row: i32, down: bool, c: Color) {
         let top = if down { g.y0 + row * g.pitch } else { g.y0 + (g.rows - 1 - row) * g.pitch };
@@ -444,39 +422,6 @@ impl Canvas {
         }
     }
 
-    /// Pie slice: angles in radians, 0 at 12 o'clock, clockwise; `start <= end`, end - start <= 2π.
-    pub fn fill_pie(&mut self, cx: f32, cy: f32, r: f32, start: f32, end: f32, c: Color) {
-        let x0 = (cx - r - 1.0).floor() as i32;
-        let x1 = (cx + r + 1.0).ceil() as i32;
-        let y0 = (cy - r - 1.0).floor() as i32;
-        let y1 = (cy + r + 1.0).ceil() as i32;
-        let tau = std::f32::consts::PI * 2.0;
-        for y in y0..=y1 {
-            for x in x0..=x1 {
-                // 2x2 supersampling keeps the radial edges smooth
-                let mut cov = 0.0;
-                for (sx, sy) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
-                    let dx = x as f32 + sx - cx;
-                    let dy = y as f32 + sy - cy;
-                    let d = (dx * dx + dy * dy).sqrt();
-                    if d > r {
-                        continue;
-                    }
-                    let mut a = dx.atan2(-dy);
-                    if a < 0.0 {
-                        a += tau;
-                    }
-                    if a >= start && a < end {
-                        cov += 0.25;
-                    }
-                }
-                if cov > 0.0 {
-                    self.blend_px(x, y, c, cov);
-                }
-            }
-        }
-    }
-
     /// Antialiased filled rounded rectangle.
     pub fn fill_round_rect(&mut self, x: i32, y: i32, w: i32, h: i32, r: f32, c: Color) {
         let r = r.min(w as f32 / 2.0).min(h as f32 / 2.0).max(0.0);
@@ -485,6 +430,20 @@ impl Canvas {
                 let cov = round_rect_coverage(xx, yy, x, y, w, h, r);
                 if cov > 0.0 {
                     self.blend_px(xx, yy, c, cov);
+                }
+            }
+        }
+    }
+
+    /// Antialiased rounded rectangle whose colour comes from `f(dx, dy)`, the pixel's offset from
+    /// the top-left corner: the gradients of the panel body, the keys and the LCD glass.
+    pub fn fill_round_rect_fn(&mut self, x: i32, y: i32, w: i32, h: i32, r: f32, f: impl Fn(i32, i32) -> Color) {
+        let r = r.min(w as f32 / 2.0).min(h as f32 / 2.0).max(0.0);
+        for yy in y.max(0)..(y + h).min(self.h) {
+            for xx in x.max(0)..(x + w).min(self.w) {
+                let cov = round_rect_coverage(xx, yy, x, y, w, h, r);
+                if cov > 0.0 {
+                    self.blend_px(xx, yy, f(xx - x, yy - y), cov);
                 }
             }
         }
@@ -1065,33 +1024,4 @@ mod tests {
         assert!(!painted(&c, 1, 16) && !painted(&c, 1, 28), "bottom half faint");
     }
 
-    #[test]
-    fn dot_pair_keeps_the_smaller_series_in_front() {
-        let solid = |col: Color| {
-            let mut one = Canvas::new();
-            one.resize(1, 1);
-            one.clear();
-            one.fill_rect(0, 0, 1, 1, col);
-            one.px[0]
-        };
-        let (red, white) = (solid(RED), solid(WHITE));
-        let mut c = Canvas::new();
-        c.resize(30, 30);
-        set_dot_charts(true);
-        // a at half, b full: a's 5 dots in front at the bottom, b's other 5 above them
-        c.clear();
-        c.area_chart_pair((0, 0, 30, 30), &[0.5, 0.5], &[1.0, 1.0], (RED, WHITE), 0.3, 1.25);
-        assert_eq!(c.px[(28 * 30 + 1) as usize], red, "bottom dot: the smaller series");
-        assert_eq!(c.px[(16 * 30 + 1) as usize], red, "5th dot from the bottom");
-        assert_eq!(c.px[(13 * 30 + 1) as usize], white, "6th dot: the larger series");
-        assert_eq!(c.px[31], white, "top dot");
-        // the other way round: b is the smaller one and stays visible
-        c.clear();
-        c.area_chart_pair((0, 0, 30, 30), &[1.0, 1.0], &[0.3, 0.3], (RED, WHITE), 0.3, 1.25);
-        assert_eq!(c.px[(28 * 30 + 1) as usize], white);
-        assert_eq!(c.px[(22 * 30 + 1) as usize], white, "3rd dot from the bottom");
-        assert_eq!(c.px[(19 * 30 + 1) as usize], red);
-        assert_eq!(c.px[31], red);
-        set_dot_charts(false);
-    }
 }
