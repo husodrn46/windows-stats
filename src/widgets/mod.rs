@@ -146,10 +146,10 @@ pub const BLUE: Color = Color::rgb(0x2E, 0x7C, 0xF6);
 /// (config name, i18n key of the menu title, colour). "system" is resolved from the Windows accent colour.
 pub const PALETTE: &[(&str, &str, Color)] = &[
     ("system", "colour.system", BLUE),
+    ("orange", "colour.orange", crate::analog::ORANGE),
     ("blue", "colour.blue", BLUE),
     ("green", "colour.green", Color::rgb(0x34, 0xC7, 0x59)),
     ("red", "colour.red", Color::rgb(0xFF, 0x3B, 0x30)),
-    ("orange", "colour.orange", crate::analog::ORANGE),
     ("yellow", "colour.yellow", Color::rgb(0xFF, 0xCC, 0x00)),
     ("purple", "colour.purple", Color::rgb(0xAF, 0x52, 0xDE)),
     ("pink", "colour.pink", Color::rgb(0xFF, 0x2D, 0x55)),

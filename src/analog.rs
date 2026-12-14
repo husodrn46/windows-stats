@@ -374,6 +374,26 @@ pub fn key(c: &mut Canvas, (x, y, w, h): (i32, i32, i32, i32), r: f32, pressed: 
     (p.key_ink, 0)
 }
 
+/// A raised key in the accent colour, for the one action a page leads with.
+/// Returns the colour for its label and the y offset of the face.
+#[inline(never)]
+pub fn accent_key(c: &mut Canvas, (x, y, w, h): (i32, i32, i32, i32), r: f32, hover: bool, p: &Palette) -> (Color, i32) {
+    let lip = (h as f32 * 0.12).round().max(2.0) as i32;
+    let black = Color::rgb(0, 0, 0);
+    let face = if hover { p.cell.mix(WHITE, 0.12) } else { p.cell };
+    let (rim, low) = (p.cell.mix(black, 0.38), face.mix(black, 0.12));
+    c.fill_round_rect(x, y + lip + 1, w, h, r, black.alpha(if p.light { 0.18 } else { 0.4 }));
+    c.fill_round_rect(x, y + lip, w, h, r, rim.mix(black, 0.3));
+    c.fill_round_rect(x, y + lip / 2, w, h, r, rim);
+    c.fill_round_rect_fn(x, y, w, h, r, |_, dy| {
+        let f = dy as f32 / h.max(1) as f32;
+        if f < 0.5 { face } else { face.mix(low, (f - 0.5) * 2.0) }
+    });
+    c.stroke_round_rect_r(x, y, w, h, r, rim);
+    c.fill_rect(x + r as i32, y + 1, w - 2 * r as i32, 1, WHITE.alpha(0.35));
+    (if luminance(p.cell) > 0.55 { Color::rgb(0x1B, 0x1C, 0x1C) } else { WHITE }, 0)
+}
+
 /// Screw head with a slot.
 pub fn screw(c: &mut Canvas, cx: f32, cy: f32, r: f32, p: &Palette) {
     let (rim, face, slot) = if p.light {

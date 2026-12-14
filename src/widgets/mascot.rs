@@ -400,6 +400,11 @@ impl Sprite {
         Self { sheet: sheet_index(scale), w, h: (w * 5 + 3) / 7, ..Self::default() }
     }
 
+    /// Tuş asleep and still, at its full size for `scale`, for pictures outside the strip.
+    pub fn asleep(scale: f32) -> Self {
+        Self { pose: 14, face: Face::Zz, ..Self::fit(scale, i32::MAX, i32::MAX) }
+    }
+
     pub fn paint(self, c: &mut Canvas, x: i32, y: i32) {
         static SHEETS: [OnceLock<Option<(Sheet, Sheet)>>; 4] = [const { OnceLock::new() }; 4];
         let Some((body, lcd)) = SHEETS[self.sheet].get_or_init(|| Sheet::load(self.sheet)) else { return };
