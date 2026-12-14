@@ -1,6 +1,7 @@
 # Windows Stats: 日本語
 
 [module]
+mascot = "マスコット"
 cpu = "CPU"
 gpu = "GPU"
 ram = "メモリ"
@@ -10,6 +11,7 @@ battery = "バッテリー"
 sensors = "センサー"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "コア別バー"
 line_chart = "履歴"
 mini = "パーセント"

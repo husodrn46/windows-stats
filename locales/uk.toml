@@ -1,6 +1,7 @@
 # Windows Stats: українська
 
 [module]
+mascot = "Талісман"
 cpu = "Процесор"
 gpu = "Відеокарта"
 ram = "Пам'ять"
@@ -10,6 +11,7 @@ battery = "Батарея"
 sensors = "Датчики"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Стовпчики за ядрами"
 line_chart = "Графік"
 mini = "Відсотки"

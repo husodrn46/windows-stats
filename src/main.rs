@@ -44,7 +44,7 @@ use popup::Popup;
 use std::cell::RefCell;
 use taskbar::Taskbar;
 use util::{pcwstr, wide};
-use widgets::{ColorMode, Kind, Theme, Widget};
+use widgets::{mascot, ColorMode, Kind, Theme, Widget};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, GetMonitorInfoW, MonitorFromWindow, ScreenToClient, MONITORINFO, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -76,6 +76,7 @@ const TIMER_WATCH: usize = 5;
 const WATCH_MS: u32 = 5000;
 /// animations: strip redraws while values glide to a new sample
 const TIMER_GLIDE: usize = 13;
+const TIMER_MASCOT: usize = 15;
 /// optional updates: whether the daily check is due (and old downloads to remove), every 15 min
 const TIMER_UPDATE: usize = 11;
 const UPDATE_TIMER_MS: u32 = 15 * 60 * 1000;
@@ -182,6 +183,7 @@ struct App {
     update_cleaned: bool,
     /// animations: the strip's values gliding to the newest sample
     glider: Option<anim::Glider>,
+    mascot: mascot::Animation,
     /// the widget under the pointer (index into `widgets`), drawn with a soft highlight
     hover: Option<usize>,
     /// WM_MOUSELEAVE requested for the strip
@@ -387,6 +389,7 @@ fn main() {
             update_retry_at: std::time::Instant::now(),
             update_cleaned: false,
             glider: None,
+            mascot: Default::default(),
             hover: None,
             hover_tracked: false,
         })
@@ -636,7 +639,7 @@ impl App {
         } else {
             (WHITE, Color::rgba(255, 255, 255, 150))
         };
-        let mut modes = [ColorMode::Accent; 7];
+        let mut modes = [ColorMode::Accent; widgets::MODULES.len()];
         for (i, k) in widgets::MODULES.iter().enumerate() {
             modes[i] = match self.cfg.colors.get(module_key(*k)) {
                 Some(v) => ColorMode::parse(v),
@@ -647,6 +650,7 @@ impl App {
         Theme {
             text,
             dim,
+            mascot: Default::default(),
             accent: self.cfg.accent_color(),
             light,
             scale,
@@ -695,6 +699,7 @@ impl App {
                 }
             }
             self.last_data = std::time::Instant::now();
+            self.mascot.sample(self.last_data, self.metrics.cpu_total);
             self.check_alerts();
             self.check_stability();
             self.debug_samples += 1;
@@ -999,6 +1004,7 @@ impl App {
     fn tick(&mut self) {
         self.ticks += 1;
         if !self.ensure_bar() {
+            self.mascot_timer(None);
             return;
         }
         // floating strip over a full-screen Direct3D game would flicker through it: hide it
@@ -1031,6 +1037,8 @@ impl App {
         self.apply_ping();
         if !self.fullscreen_hidden {
             self.render();
+        } else {
+            self.mascot_timer(None);
         }
     }
 
@@ -1045,6 +1053,41 @@ impl App {
     /// Motion is on: the user's switch and Windows' animation effects.
     fn animations(&self) -> bool {
         self.cfg.animations && anim::system_enabled()
+    }
+
+    fn mascot_timer(&mut self, interval: Option<u32>) {
+        if interval == self.mascot.timer {
+            return; // Re-arming on every sample would starve the slow sleep animation.
+        }
+        unsafe {
+            if let Some(ms) = interval {
+                if SetTimer(self.hidden, TIMER_MASCOT, ms, None) == 0 {
+                    return;
+                }
+            } else {
+                let _ = KillTimer(self.hidden, TIMER_MASCOT);
+            }
+        }
+        self.mascot.timer = interval;
+    }
+
+    fn mascot_frame(&mut self) {
+        if self.mascot.timer.is_none() {
+            return;
+        }
+        if self.fullscreen_hidden || self.taskbar.is_none() {
+            self.mascot_timer(None);
+            return;
+        }
+        if !self.animations() {
+            self.render_strip();
+            return;
+        }
+        if self.drag.as_ref().is_some_and(|d| d.active) {
+            return; // Keep the drag overlay intact.
+        }
+        self.mascot.redraw(&mut self.canvas);
+        let _ = self.canvas.present(self.bar);
     }
 
     /// TIMER_GLIDE: the next frame of the values gliding to the newest sample.
@@ -1096,7 +1139,7 @@ impl App {
             m
         });
         let m: &MetricsData = glided.as_ref().unwrap_or(&self.metrics);
-        let theme = self.theme();
+        let mut theme = self.theme();
         let tb = self.taskbar.as_ref().unwrap();
         // on a vertical taskbar the widgets are stacked top to bottom, each in a row of `h`
         let vertical = tb.vertical();
@@ -1104,6 +1147,8 @@ impl App {
         let h = if vertical { thick.min(theme.s(48.0)) } else { thick };
         let gap = theme.s(6.0);
         let edge = theme.s(6.0);
+        let available = if vertical { thick - 2 * edge } else { i32::MAX };
+        theme.mascot = mascot::Sprite::fit(theme.scale, h, available);
         // natural widths; a chart marked as stretched (vertical taskbar) grows later to fill
         // what is left of its row
         let mut widths: Vec<i32> = Vec::with_capacity(self.widgets.len());
@@ -1120,7 +1165,7 @@ impl App {
         if vertical {
             // flow layout: a row takes the next widgets while they fit side by side, rows are
             // `h` tall; stretched charts share what is left of their row, other rows are centred
-            let avail = thick - edge * 2;
+            let avail = available;
             let (mut row_y, mut row_x, mut row_start) = (edge, edge, 0usize);
             let mut rows: Vec<(usize, usize)> = Vec::new();
             for (i, w) in &visible {
@@ -1183,6 +1228,17 @@ impl App {
             total = if cells.is_empty() { edge * 2 } else { x - gap + edge };
         }
 
+        let placed = visible.iter().any(|(i, _)| self.widgets[*i].kind() == Kind::Mascot);
+        let enabled = mascot::animate(placed, self.fullscreen_hidden, placed && self.animations());
+        let interval = if placed {
+            let threshold = self.cfg.alerts.iter()
+                .find(|r| r.enabled && r.metric == alerts::Metric::CpuTemp)
+                .map(|r| r.threshold);
+            self.mascot.update(&self.metrics, threshold, enabled, &mut theme.mascot)
+        } else {
+            None
+        };
+
         let (cw, ch) = if vertical { (thick.max(1), total.max(1)) } else { (total.max(1), h.max(1)) };
         self.canvas.resize(cw, ch);
         self.canvas.clear();
@@ -1219,6 +1275,15 @@ impl App {
                     self.canvas.fill_round_rect(main - gap / 2 + 1, inset, w + gap - 2, h - inset * 2, r, plate);
                 }
             }
+            let wy = if self.widgets[*i].kind() == Kind::Mascot {
+                let top = wy - y + (h - theme.mascot.h) / 2;
+                if enabled {
+                    self.mascot.capture(&mut self.canvas, wx, top, theme.mascot);
+                }
+                top
+            } else {
+                wy
+            };
             self.widgets[*i].draw(&mut self.canvas, wx, wy, th, m);
             let cell = if vertical {
                 (main - gap / 2, main + h + gap / 2, cross - gap / 2, cross + w + gap / 2)
@@ -1256,6 +1321,7 @@ impl App {
             None => (self.cfg.position.as_str(), None),
         };
         let rc = tb.place(self.bar, total, position, offset, span);
+        self.mascot_timer(interval);
         if self.ticks == 1 {
             log!("placed bar at {:?}", rc);
         }
@@ -1423,6 +1489,7 @@ impl App {
         } else {
             RECT { left: bar_rc.left + p0, top: bar_rc.top, right: bar_rc.left + p1, bottom: bar_rc.bottom }
         };
+        let kind = if kind == Kind::Mascot { Kind::Cpu } else { kind };
         if self.popup.toggle(kind, wi, anchor, tray_rc) {
             // the collector starts the per-process lists now; the popup shows "collecting"
             // for the moment until that sample arrives
@@ -1663,6 +1730,9 @@ unsafe extern "system" fn hidden_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, l
                         let _ = KillTimer(hwnd, TIMER_NEWS);
                     }
                     with_app(|app| app.show_news());
+                }
+                TIMER_MASCOT => {
+                    with_app(|app| app.mascot_frame());
                 }
                 TIMER_GLIDE => {
                     with_app(|app| app.glide_frame());
@@ -2239,6 +2309,7 @@ fn module_key(k: Kind) -> &'static str {
         Kind::Net => "net",
         Kind::Battery => "battery",
         Kind::Sensors => "sensors",
+        Kind::Mascot => "mascot",
     }
 }
 
@@ -2334,7 +2405,7 @@ unsafe fn build_menu(st: &MenuState) -> Option<HMENU> {
                     menu_item(sub, MENU_STRETCH_BASE + i, &t("menu.stretch_chart"), cfg.stretched.iter().any(|w| w == name));
                 }
             }
-            if *kind != Kind::Battery {
+            if !matches!(kind, Kind::Battery | Kind::Mascot) {
                 let _ = AppendMenuW(sub, MF_SEPARATOR, 0, PCWSTR::null());
                 if let Some(cs) = color_submenu(cfg, mi, *kind, dpi) {
                     menu_submenu(sub, cs, &t("menu.colour"));
@@ -2674,7 +2745,7 @@ impl App {
             c if (MENU_ACCENT_BASE..MENU_ACCENT_BASE + widgets::PALETTE.len()).contains(&c) => {
                 self.cfg.accent = widgets::PALETTE[c - MENU_ACCENT_BASE].0.to_string();
             }
-            c if (MENU_COLOR_BASE..MENU_COLOR_BASE + widgets::MODULES.len() * MENU_COLOR_STRIDE).contains(&c) => {
+            c if (MENU_COLOR_BASE..MENU_ACCENT_BASE).contains(&c) => {
                 let mi = (c - MENU_COLOR_BASE) / MENU_COLOR_STRIDE;
                 let entry = (c - MENU_COLOR_BASE) % MENU_COLOR_STRIDE;
                 let value = if entry < COLOR_MODES.len() {

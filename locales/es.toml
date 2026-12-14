@@ -1,6 +1,7 @@
 # Windows Stats: español
 
 [module]
+mascot = "Mascota"
 cpu = "Procesador"
 gpu = "Gráficos"
 ram = "Memoria"
@@ -10,6 +11,7 @@ battery = "Batería"
 sensors = "Sensores"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Barras por núcleo"
 line_chart = "Historial"
 mini = "Porcentaje"

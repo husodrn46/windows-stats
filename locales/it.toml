@@ -1,6 +1,7 @@
 # Windows Stats: italiano
 
 [module]
+mascot = "Mascotte"
 cpu = "Processore"
 gpu = "Scheda grafica"
 ram = "Memoria"
@@ -10,6 +11,7 @@ battery = "Batteria"
 sensors = "Sensori"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Barre per core"
 line_chart = "Cronologia"
 mini = "Percentuale"

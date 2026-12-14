@@ -1,6 +1,7 @@
 # Windows Stats: Nederlands
 
 [module]
+mascot = "Mascotte"
 cpu = "Processor"
 gpu = "Grafische kaart"
 ram = "Geheugen"
@@ -10,6 +11,7 @@ battery = "Batterij"
 sensors = "Sensoren"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Balken per kern"
 line_chart = "Verloop"
 mini = "Percentage"

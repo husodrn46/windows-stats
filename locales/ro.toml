@@ -1,6 +1,7 @@
 # Windows Stats: română
 
 [module]
+mascot = "Mascotă"
 cpu = "Procesor"
 gpu = "Placă video"
 ram = "Memorie"
@@ -10,6 +11,7 @@ battery = "Baterie"
 sensors = "Senzori"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Bare pe nucleu"
 line_chart = "Istoric"
 mini = "Procent"

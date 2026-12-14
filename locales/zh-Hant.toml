@@ -1,6 +1,7 @@
 # Windows Stats: 繁體中文
 
 [module]
+mascot = "吉祥物"
 cpu = "處理器"
 gpu = "顯示卡"
 ram = "記憶體"
@@ -10,6 +11,7 @@ battery = "電池"
 sensors = "感應器"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "各核心長條圖"
 line_chart = "歷史曲線"
 mini = "百分比"

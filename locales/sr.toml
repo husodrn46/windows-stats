@@ -1,6 +1,7 @@
 # Windows Stats: српски
 
 [module]
+mascot = "Маскота"
 cpu = "Процесор"
 gpu = "Графичка картица"
 ram = "Меморија"
@@ -10,6 +11,7 @@ battery = "Батерија"
 sensors = "Сензори"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Стубићи по језгру"
 line_chart = "Историја"
 mini = "Проценат"

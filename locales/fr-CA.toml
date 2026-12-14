@@ -1,6 +1,7 @@
 # Windows Stats : français (Canada)
 
 [module]
+mascot = "Mascotte"
 cpu = "Processeur"
 gpu = "Carte graphique"
 ram = "Mémoire"
@@ -10,6 +11,7 @@ battery = "Batterie"
 sensors = "Capteurs"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Barres par cœur"
 line_chart = "Historique"
 mini = "Pourcentage"

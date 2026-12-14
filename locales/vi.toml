@@ -1,6 +1,7 @@
 # Windows Stats: Tiếng Việt
 
 [module]
+mascot = "Linh vật"
 sensors = "Cảm biến"
 cpu = "CPU"
 gpu = "GPU"
@@ -10,6 +11,7 @@ network = "Mạng"
 battery = "Pin"
 
 [widget]
+mascot = "Tuş"
 temperature = "Nhiệt độ"
 bar_chart = "Biểu đồ cột"
 line_chart = "Biểu đồ đường"

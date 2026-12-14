@@ -139,6 +139,12 @@ impl Canvas {
         self.px.iter_mut().for_each(|p| *p = 0);
     }
 
+    /// Rows of a rectangle already fitted to this canvas by strip layout.
+    pub fn region_mut(&mut self, x: i32, y: i32, w: i32, h: i32) -> impl Iterator<Item = &mut [u32]> {
+        self.px.chunks_exact_mut(self.w as usize).skip(y as usize).take(h as usize)
+            .map(move |row| &mut row[x as usize..(x + w) as usize])
+    }
+
     /// The pixels as a 32-bit BMP (premultiplied BGRA, alpha kept), for debugging.
     pub fn save_bmp(&self, path: &std::path::Path) -> std::io::Result<()> {
         let mut out = Vec::with_capacity(54 + self.px.len() * 4);

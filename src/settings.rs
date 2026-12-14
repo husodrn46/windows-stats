@@ -701,7 +701,7 @@ fn page_widgets(ui: &mut Ui, cfg: &Config, m: &MetricsData) {
     }
     ui.section(&t("menu.colour"));
     for k in crate::widgets::MODULES {
-        if *k == Kind::Battery {
+        if matches!(k, Kind::Battery | Kind::Mascot) {
             continue;
         }
         let key = crate::module_key(*k);

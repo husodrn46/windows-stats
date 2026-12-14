@@ -1,6 +1,7 @@
 # Windows Stats: magyar
 
 [module]
+mascot = "Kabalafigura"
 cpu = "Processzor"
 gpu = "Videokártya"
 ram = "Memória"
@@ -10,6 +11,7 @@ battery = "Akkumulátor"
 sensors = "Érzékelők"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Oszlopok magonként"
 line_chart = "Előzmény"
 mini = "Százalék"

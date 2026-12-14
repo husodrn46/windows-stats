@@ -1,6 +1,7 @@
 # Windows Stats: latviešu
 
 [module]
+mascot = "Talismans"
 cpu = "Procesors"
 gpu = "Videokarte"
 ram = "Atmiņa"
@@ -10,6 +11,7 @@ battery = "Akumulators"
 sensors = "Sensori"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Stabiņi pa kodoliem"
 line_chart = "Vēsture"
 mini = "Procenti"

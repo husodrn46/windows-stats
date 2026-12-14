@@ -1,6 +1,7 @@
 # Windows Stats: eesti
 
 [module]
+mascot = "Maskott"
 cpu = "Protsessor"
 gpu = "Graafikakaart"
 ram = "Mälu"
@@ -10,6 +11,7 @@ battery = "Aku"
 sensors = "Andurid"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Tulbad tuumade kaupa"
 line_chart = "Ajalugu"
 mini = "Protsent"
