@@ -1,6 +1,7 @@
 # Windows Stats: ελληνικά
 
 [module]
+mascot = "Μασκότ"
 cpu = "Επεξεργαστής"
 gpu = "Κάρτα γραφικών"
 ram = "Μνήμη"
@@ -10,6 +11,7 @@ battery = "Μπαταρία"
 sensors = "Αισθητήρες"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Ράβδοι ανά πυρήνα"
 line_chart = "Ιστορικό"
 mini = "Ποσοστό"

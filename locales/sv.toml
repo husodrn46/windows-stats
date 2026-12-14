@@ -1,6 +1,7 @@
 # Windows Stats: svenska
 
 [module]
+mascot = "Maskot"
 cpu = "Processor"
 gpu = "Grafikkort"
 ram = "Minne"
@@ -10,6 +11,7 @@ battery = "Batteri"
 sensors = "Sensorer"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Staplar per kärna"
 line_chart = "Historik"
 mini = "Procent"

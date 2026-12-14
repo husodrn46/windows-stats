@@ -2,6 +2,7 @@
 # Keys are section.key; {name} placeholders are filled in by the program.
 
 [module]
+mascot = "Mascot"
 sensors = "Sensors"
 cpu = "CPU"
 gpu = "GPU"
@@ -11,6 +12,7 @@ network = "Network"
 battery = "Battery"
 
 [widget]
+mascot = "Tuş"
 temperature = "Temperature"
 bar_chart = "Bar chart"
 line_chart = "Line chart"

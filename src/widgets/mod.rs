@@ -1,6 +1,8 @@
 //! Taskbar widgets: BarChart, LineChart, Mini, Speed, DualChart, Battery.
 //! Every widget draws into a horizontal strip of height `Theme::inner_h`.
 
+pub mod mascot;
+
 use crate::canvas::{ramp, Canvas, Color, FontSpec, FW_NORMAL, FW_SEMIBOLD, usage_color, GREEN, ORANGE, RED, YELLOW};
 use crate::metrics::MetricsData;
 use crate::util::{format_bytes_rate, format_size};
@@ -46,7 +48,8 @@ pub struct Theme {
     /// width of one core bar in DIP (Bar width in the menu)
     pub bar_w: f32,
     /// colour mode per module, indexed like MODULES
-    pub modes: [ColorMode; 7],
+    pub modes: [ColorMode; MODULES.len()],
+    pub mascot: mascot::Sprite,
     /// series shown in the network popup chart
     pub net_rx: bool,
     pub net_tx: bool,
@@ -169,6 +172,7 @@ pub enum Kind {
     Net,
     Battery,
     Sensors,
+    Mascot,
 }
 
 impl Kind {
@@ -182,6 +186,7 @@ impl Kind {
             Kind::Net => "module.network",
             Kind::Battery => "module.battery",
             Kind::Sensors => "module.sensors",
+            Kind::Mascot => "module.mascot",
         })
     }
 }
@@ -205,9 +210,10 @@ pub const CATALOG: &[(Kind, &str, &str)] = &[
     (Kind::Net, "net_chart", "widget.chart"),
     (Kind::Battery, "battery", "widget.battery"),
     (Kind::Sensors, "temp", "widget.temperature"),
+    (Kind::Mascot, "mascot", "widget.mascot"),
 ];
 
-pub const MODULES: &[Kind] = &[Kind::Cpu, Kind::Gpu, Kind::Mem, Kind::Disk, Kind::Net, Kind::Battery, Kind::Sensors];
+pub const MODULES: &[Kind] = &[Kind::Cpu, Kind::Gpu, Kind::Mem, Kind::Disk, Kind::Net, Kind::Battery, Kind::Sensors, Kind::Mascot];
 
 /// True for the history-chart widgets (the ones that can be stretched on a vertical taskbar).
 pub fn is_chart(name: &str) -> bool {
@@ -335,6 +341,7 @@ pub fn build(names: &[String]) -> Vec<Box<dyn Widget>> {
             "net_chart" => out.push(Box::new(DualChart(Kind::Net))),
             "battery" => out.push(Box::new(BatteryWidget)),
             "temp" => out.push(Box::new(TempWidget)),
+            "mascot" => out.push(Box::new(mascot::Mascot)),
             other => crate::log!("unknown widget '{other}' in config"),
         }
     }
@@ -390,6 +397,7 @@ fn short_label(k: Kind) -> &'static str {
         Kind::Net => "NET",
         Kind::Battery => "BAT",
         Kind::Sensors => "TMP",
+        Kind::Mascot => "Tuş",
     }
 }
 
@@ -901,7 +909,8 @@ mod tests {
             split_pe: true,
             chart_w: 34.0,
             bar_w: 3.0,
-            modes: [ColorMode::Accent; 7],
+            modes: [ColorMode::Accent; MODULES.len()],
+            mascot: Default::default(),
             net_rx: true,
             net_tx: true,
             accessory_pins: Vec::new(),

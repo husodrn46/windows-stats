@@ -1,6 +1,7 @@
 # Windows Stats: norsk bokmål
 
 [module]
+mascot = "Maskot"
 cpu = "Prosessor"
 gpu = "Grafikkort"
 ram = "Minne"
@@ -10,6 +11,7 @@ battery = "Batteri"
 sensors = "Sensorer"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Søyler per kjerne"
 line_chart = "Historikk"
 mini = "Prosent"

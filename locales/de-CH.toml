@@ -1,6 +1,7 @@
 # Windows Stats: Deutsch (Schweiz)
 
 [module]
+mascot = "Maskottchen"
 cpu = "CPU"
 gpu = "GPU"
 ram = "RAM"
@@ -10,6 +11,7 @@ battery = "Akku"
 sensors = "Sensoren"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Balken je Kern"
 line_chart = "Verlauf"
 mini = "Prozent"

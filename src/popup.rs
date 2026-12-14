@@ -533,7 +533,7 @@ impl Popup {
         let copied = self.copy_progress();
         let mut ui = Ui { c: &mut self.content, t, w: w - pad * 2, y: 0, hover: self.hover, pie: None, tips: Vec::new(), hits: Vec::new(), icons: &mut self.icons, indent: 0, locks: &mut self.locks, frozen: &mut self.frozen, mouse: self.mouse, copied, day: self.day };
         match kind {
-            Kind::Cpu => draw_cpu(&mut ui, m),
+            Kind::Cpu | Kind::Mascot => draw_cpu(&mut ui, m),
             Kind::Mem => draw_mem(&mut ui, m),
             Kind::Gpu => draw_gpu(&mut ui, m),
             Kind::Net => draw_net(&mut ui, m),
@@ -586,7 +586,7 @@ impl Popup {
         // Export only our rendered pixels; no desktop or other windows are captured.
         if let Some(dir) = std::env::var_os("WINDOWS_STATS_DEBUG_DUMP") {
             let name = match kind {
-                Kind::Cpu => "cpu",
+                Kind::Cpu | Kind::Mascot => "cpu",
                 Kind::Gpu => "gpu",
                 Kind::Mem => "mem",
                 Kind::Disk => "disk",

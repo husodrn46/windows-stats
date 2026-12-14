@@ -1,6 +1,7 @@
 # Windows Stats: български
 
 [module]
+mascot = "Талисман"
 cpu = "Процесор"
 gpu = "Видеокарта"
 ram = "Памет"
@@ -10,6 +11,7 @@ battery = "Батерия"
 sensors = "Сензори"
 
 [widget]
+mascot = "Tuş"
 bar_chart = "Стълбчета по ядра"
 line_chart = "История"
 mini = "Проценти"

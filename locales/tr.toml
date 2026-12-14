@@ -1,6 +1,7 @@
 # Windows Stats: Türkçe
 
 [module]
+mascot = "Maskot"
 sensors = "Sensörler"
 cpu = "İşlemci"
 gpu = "Ekran kartı"
@@ -10,6 +11,7 @@ network = "Ağ"
 battery = "Pil"
 
 [widget]
+mascot = "Tuş"
 temperature = "Sıcaklık"
 bar_chart = "Çekirdek başına çubuk"
 line_chart = "Geçmiş"
