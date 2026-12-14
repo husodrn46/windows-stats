@@ -180,7 +180,16 @@ pub fn cell_size(pitch: i32) -> i32 {
 
 /// 5x7 dot glyphs of the LCD numbers (digits, signs, the few letters of units).
 fn glyph(ch: char) -> &'static [&'static str] {
-    match ch {
+    glyph_opt(ch).unwrap_or(&["000", "000", "000", "000", "000", "000", "000"])
+}
+
+/// `text` can be drawn in dot glyphs: every character but spaces has one.
+pub fn dot_ok(text: &str) -> bool {
+    text.chars().all(|ch| ch == ' ' || glyph_opt(ch).is_some())
+}
+
+fn glyph_opt(ch: char) -> Option<&'static [&'static str]> {
+    Some(match ch {
         '0' => &["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
         '1' => &["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
         '2' => &["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
@@ -203,8 +212,8 @@ fn glyph(ch: char) -> &'static [&'static str] {
         'K' | 'k' => &["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
         'W' => &["10001", "10001", "10001", "10101", "10101", "10101", "01010"],
         'V' => &["10001", "10001", "10001", "10001", "10001", "01010", "00100"],
-        _ => &["000", "000", "000", "000", "000", "000", "000"],
-    }
+        _ => return None,
+    })
 }
 
 /// Width in pixels of `text` in dot glyphs at `pitch` (one empty column between glyphs).
@@ -438,6 +447,12 @@ mod tests {
     #[test]
     fn unknown_characters_are_blank_not_missing() {
         assert_eq!(dot_width("?", 3), 3 * 3);
+    }
+
+    #[test]
+    fn only_values_with_glyphs_go_on_dots() {
+        assert!(dot_ok("86 \u{00B0}C") && dot_ok("%92") && dot_ok("4,2 GB") && dot_ok("0.3.1"));
+        assert!(!dot_ok("34 min") && !dot_ok("v0.3.1"));
     }
 
     #[test]

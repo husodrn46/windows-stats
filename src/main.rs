@@ -791,7 +791,7 @@ impl App {
             }
             log!("alert: {}", body.replace('\n', " "));
             self.toast_page = None;
-            self.show_card(&metric, &body, toast::Tone::Warning);
+            self.show_card(&metric, &body, Some(value.as_str()), toast::Tone::Warning);
         }
         // sample the process lists only while a CPU / memory rule is counting towards firing
         let want = self.alerts.wants_processes(&self.cfg.alerts);
@@ -905,13 +905,13 @@ impl App {
             None => runtime.to_string(),
         };
         self.toast_page = Some(settings::PAGE_AI);
-        self.show_card(&i18n::tf("ai.started_title", &[("name", &name)]), &t("ai.started_body"), toast::Tone::Info);
+        self.show_card(&i18n::tf("ai.started_title", &[("name", &name)]), &t("ai.started_body"), None, toast::Tone::Info);
     }
 
     /// The card in the corner: a session ended, with its peaks.
     fn ai_card_ended(&mut self, s: &aiwatch::Session) {
         self.toast_page = Some(settings::PAGE_AI);
-        self.show_card(&i18n::tf("ai.ended_title", &[("name", &aiwatch::title(s))]), &aiwatch::summary(s), toast::Tone::Info);
+        self.show_card(&i18n::tf("ai.ended_title", &[("name", &aiwatch::title(s))]), &aiwatch::summary(s), None, toast::Tone::Info);
     }
 
     /// The card in the corner, once after an update: what this version adds. A click opens
@@ -928,7 +928,7 @@ impl App {
         self.toast_page = None;
         self.toast_panel = None;
         self.toast_uri = None;
-        self.show_card(&i18n::tf("news.title", &[("version", about::VERSION)]), &t("news.body"), toast::Tone::Info);
+        self.show_card(&i18n::tf("news.title", &[("version", about::VERSION)]), &t("news.body"), Some(about::VERSION), toast::Tone::Info);
     }
 
     /// Once per run, with the first record of unexpected restarts: a card for a new one (when
@@ -955,7 +955,7 @@ impl App {
                 self.toast_page = None;
                 self.toast_panel = None;
                 self.toast_uri = Some(stability::RELIABILITY);
-                self.show_card(&title, &body, toast::Tone::Warning);
+                self.show_card(&title, &body, None, toast::Tone::Warning);
             }
         }
         if let Some(newest) = list.first() {
@@ -969,12 +969,13 @@ impl App {
     /// The card in the corner: a new version; clicking it opens Settings > About.
     fn show_update_toast(&mut self, r: &update::Release) {
         self.toast_page = Some(settings::PAGE_ABOUT);
-        self.show_card(&i18n::tf("update.toast_title", &[("version", &r.name)]), &t("update.toast_body"), toast::Tone::Info);
+        self.show_card(&i18n::tf("update.toast_title", &[("version", &r.name)]), &t("update.toast_body"), Some(r.name.as_str()), toast::Tone::Info);
     }
 
     /// Show a card; its action button is named after what a click does (set `toast_page`,
     /// `toast_panel` or `toast_uri` first).
-    fn show_card(&mut self, title: &str, body: &str, tone: toast::Tone) {
+    /// `value` goes on the card's LCD when it can be drawn in dots.
+    fn show_card(&mut self, title: &str, body: &str, value: Option<&str>, tone: toast::Tone) {
         let action = if let Some(page) = self.toast_page {
             Some(match page {
                 settings::PAGE_ALERTS => t("toast.notifications"),
@@ -994,7 +995,7 @@ impl App {
         };
         let theme = self.theme();
         let light = self.is_light();
-        self.toast.show(&theme, light, title, body, tone, action.as_deref());
+        self.toast.show(&theme, light, toast::Card { title, body, value, tone, action: action.as_deref() });
     }
 
     /// Latency rows: the ping thread's last readings go into the snapshot the popup draws.
@@ -1427,7 +1428,7 @@ impl App {
                 self.toast_page = None;
                 self.toast_panel = None;
                 self.toast_uri = None;
-                self.show_card("Windows Stats", &t(if ok { "ai.mcp_copied" } else { "ai.mcp_copy_failed" }), toast::Tone::Info);
+                self.show_card("Windows Stats", &t(if ok { "ai.mcp_copied" } else { "ai.mcp_copy_failed" }), None, toast::Tone::Info);
             }
             Effect::UpdateInstall => {
                 if let update::State::Available(r) = &self.update {
