@@ -1060,6 +1060,9 @@ impl App {
     }
 
     fn mascot_timer(&mut self, interval: Option<u32>) {
+        if interval.is_none() && self.mascot.timer.is_some() {
+            self.mascot.stop();
+        }
         if interval == self.mascot.timer {
             return; // Re-arming on every sample would starve the slow sleep animation.
         }
@@ -1075,11 +1078,11 @@ impl App {
         self.mascot.timer = interval;
     }
 
-    fn mascot_frame(&mut self) {
+    fn mascot_frame(&mut self, tick: bool) {
         if self.mascot.timer.is_none() {
             return;
         }
-        if self.fullscreen_hidden || self.taskbar.is_none() {
+        if self.fullscreen_hidden || self.taskbar.is_none() || unsafe { !IsWindowVisible(self.bar).as_bool() } {
             self.mascot_timer(None);
             return;
         }
@@ -1090,8 +1093,11 @@ impl App {
         if self.drag.as_ref().is_some_and(|d| d.active) {
             return; // Keep the drag overlay intact.
         }
-        self.mascot.redraw(&mut self.canvas);
-        let _ = self.canvas.present(self.bar);
+        let (interval, painted) = self.mascot.redraw(&mut self.canvas, tick);
+        self.mascot_timer(interval);
+        if painted {
+            let _ = self.canvas.present(self.bar);
+        }
     }
 
     /// TIMER_GLIDE: the next frame of the values gliding to the newest sample.
@@ -1116,16 +1122,22 @@ impl App {
         }
         let vertical = self.taskbar.as_ref().map_or(false, |t| t.vertical());
         let (p, q) = if vertical { (y, x) } else { (x, y) };
-        let over = self.layout.iter().find(|(_, _, p0, p1, q0, q1)| p >= *p0 && p < *p1 && q >= *q0 && q < *q1).map(|c| c.0);
+        let hit = self.layout.iter().find(|(_, _, p0, p1, q0, q1)| p >= *p0 && p < *p1 && q >= *q0 && q < *q1);
+        let over = hit.map(|c| c.0);
+        let point = hit.filter(|c| c.1 == Kind::Mascot).map(|_| (x, y));
+        let turned = self.mascot.pointer(point);
         if over != self.hover {
             self.hover = over;
             self.render_strip();
+        } else if turned {
+            self.mascot_frame(false);
         }
     }
 
     /// WM_MOUSELEAVE on the strip.
     fn hover_leave(&mut self) {
         self.hover_tracked = false;
+        self.mascot.pointer(None);
         if self.hover.take().is_some() {
             self.render_strip();
         }
@@ -1325,7 +1337,7 @@ impl App {
             None => (self.cfg.position.as_str(), None),
         };
         let rc = tb.place(self.bar, total, position, offset, span);
-        self.mascot_timer(interval);
+        self.mascot_timer(interval.filter(|_| unsafe { IsWindowVisible(self.bar).as_bool() }));
         if self.ticks == 1 {
             log!("placed bar at {:?}", rc);
         }
@@ -1493,13 +1505,18 @@ impl App {
         } else {
             RECT { left: bar_rc.left + p0, top: bar_rc.top, right: bar_rc.left + p1, bottom: bar_rc.bottom }
         };
-        let kind = if kind == Kind::Mascot { Kind::Cpu } else { kind };
+        let mascot = kind == Kind::Mascot;
+        let kind = if mascot { Kind::Cpu } else { kind };
         if self.popup.toggle(kind, wi, anchor, tray_rc) {
             // the collector starts the per-process lists now; the popup shows "collecting"
             // for the moment until that sample arrives
             self.details = true;
             self.send(Cmd::BeginDetails);
             self.render_popup(true);
+        }
+        if mascot {
+            self.mascot.click();
+            self.mascot_frame(false);
         }
     }
 
@@ -1736,7 +1753,7 @@ unsafe extern "system" fn hidden_wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, l
                     with_app(|app| app.show_news());
                 }
                 TIMER_MASCOT => {
-                    with_app(|app| app.mascot_frame());
+                    with_app(|app| app.mascot_frame(true));
                 }
                 TIMER_GLIDE => {
                     with_app(|app| app.glide_frame());

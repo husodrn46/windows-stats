@@ -1,104 +1,15 @@
-<!doctype html>
-<meta charset="utf-8">
-<title>Tuş</title>
-<body><script>
-const $ = document, pi = Math.PI
-let c,S
-function canvas(w,h){let a=$.createElement('canvas');a.width=w;a.height=h;c=a.getContext('2d');S=1;return a}
-function gradient(x,y,X,Y,...colors){let g=c.createLinearGradient(x,y,X,Y);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
-function box(x,y,w,h,r,color){c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
-function poly(col,...points){c.fillStyle=col;c.beginPath();for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);c.closePath();c.fill()}
-function disk(x,y,r,col){box(x-r,y-r,r*2,r*2,r,col)}
-function glow(blur=0,col='transparent',y=0){c.shadowBlur=blur*S;c.shadowColor=col;c.shadowOffsetY=y*S}
-function pivot(x,y,a,fn){c.save();c.translate(x,y);c.rotate(a);fn();c.restore()}
-function shade(x,y,w,h,a){c.save();c.translate(x,y);c.scale(w,h);let g=c.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(18,15,10,'+a+')');g.addColorStop(1,'#15140e00');disk(0,0,1,g);c.restore()}
-function glass(x,y,w,h,r){
-box(x-.72,y-.78,w+1.44,h+1.65,r+.6,gradient(x,y,x,y+h,'#696964','#ababaa','#fff'))
-box(x,y,w,h,r,'#0e0e0d')
-box(x+.25,y+.4,w-.5,h-.7,r-.2,gradient(x,y,x+w,y+h*.5,'#252524','#1e1e1c','#171717','#161616'))
-c.save();c.clip();box(x,y,w,h*.18,0,gradient(x,y,x,y+h*.18,'#000b','#0000'))
-poly('#ffffff0b',x,y,x+w*.34,y,x+w*.12,y+h,x,y+h)
-poly('#ffffff06',x+w*.37,y,x+w*.44,y,x+w*.22,y+h,x+w*.15,y+h)
-c.restore()}
-function cell(x,y,p,t=0,bloom=true){
-let color=['#ffab6e','#ff792f','#ff5718','#c73d0c'][t]
-if(bloom)glow(1.65*p,'#ff540ec9')
-box(x+.055*p,y+.06*p,p*.89,p*.88,.07*p,color);glow()
-box(x+.09*p,y+.06*p,p*.82,.11*p,.04*p,'#fff6')}
-function stamp(x,y,p,rows){rows.forEach((row,j)=>[...row].forEach((v,i)=>{if(v!='.')cell(x+i*p,y+j*p,p,Math.min(2,Math.floor((j+1)/2)))}))}
-function screw(x,y,r){
-disk(x,y+.1*r,r*1.15,'#fffe');disk(x,y,r*1.06,'#777871')
-disk(x,y,r,gradient(x-r,y-r,x+r,y+r,'#fff','#9a9a95','#eee'))
-pivot(x,y,x>25?-.6:.7,()=>{box(-r*.72,0,r*1.44,r*.27,0,'#fff9');box(-r*.72,-r*.16,r*1.44,r*.27,0,'#54544e')})}
-function dial(x,y,r,angle){
-glow(r*.35,'#0009',r*.26);disk(x,y,r*1.07,'#171714');glow()
-for(let i=0;i<64;i++)pivot(x,y,i*pi/32,()=>box(-r*.02,-r,r*.04,r*.21,0,'#777772'))
-disk(x,y,r*.9,gradient(x-r,y-r,x+r,y+r,'#81817a','#181818','#444'))
-disk(x,y,r*.85,gradient(x-r,y-r,x+r,y+r,'#555550','#272726','#151514'))
-pivot(x,y,angle,()=>box(-r*.074,-r*.82,r*.148,r*.51,r*.02,'#ff5c21'))}
-function key(x,y,w,h,orange){
-let grad=(...a)=>gradient(x,y,x,y+h,...a)
-box(x-.32,y-.22,w+.64,h+1.1,1,'#363633')
-box(x,y+.6,w,h,.8,orange?'#ad3109':'#81817b')
-box(x,y,w,h,.8,orange?grad('#ffcf9f','#ff732a','#da3908'):grad('#fff','#dfdfdc','#a1a19c'))
-box(x+.18,y+.22,w-.36,h-.49,.63,orange?grad('#ff8a47','#ff5316'):grad('#fff','#e4e4df'))}
-function mini(m,f){
-let run=m==0,z=m==1,h=m==2,o=m==3,k=f%3
-shade(27,36.8,22,3,.49)
-let y=z?7.5+f*.45:run?[5.5,6.6,5.25][k]:6+(f%2)*.55
-for(let j of [0,1]){
-let a=run?[-.14,-.08,.57,.88,.24,-.16][(f+j*3)%6]:j?-.3:.3
-pivot(j?35:20,y+21,a,()=>{
-let L=z?5:run?[8.6,7,8.5,8.4,5.9,5.8][(f+j*3)%6]:8
-box(-1.8,-1,3.6,L,1,'#474744')
-box(-3.6,L-2,8.4,4,1.7,'#393936')
-box(-3.5,L-2,8.2,3,1.6,gradient(0,L-2,0,L+1,'#eee','#b5b5ae','#777870'))
-box(-2.6,L+.33,6.5,.64,.3,'#ff6029')})}
-pivot(27,y+11,run?[.085,.025,.115][k]:z?-.04:o?-.09:0,()=>{
-c.translate(-27,-11)
-key(15,-2.25,9,3,true)
-glow(1.2,'#12121077',.6)
-box(8,-.2,37,23.6,4.5,'#61625d');glow()
-box(8,1,37,21.9,4.2,gradient(8,0,45,0,'#82837b','#c2c3bf','#a5a69d','#73746d'))
-box(8,0,37,21.7,4.1,gradient(8,0,44,18,'#fff','#e8e8e1','#999a93'))
-box(8.45,.34,36,20.67,3.8,gradient(13,0,25,23,'#f8f8f5','#e4e4de','#c9cac4'))
-glass(15,2.3,27.6,14.4,2.65)
-dial(11.36,8.5,3.74,(run?f*.25:0)-.88)
-for(let i=0;i<3;i++)for(let j=0;j<3;j++)disk(10.1+i*1.38,14+j*1.38,.41,'#414240')
-for(let i=0;i<2;i++)screw(11+i*31,19.3,.8)
-for(let i=0;i<3;i++)key(16+i*5.2,18,4.15,1.65,false)
-for(let i=0;i<6;i++)disk(33+i*1.2,19.2,.34,'#565652')
-for(let j of [0,1]){
-let x=20+j*13
-if(z)stamp(x-1,10,1.21,['#..#','.##.'])
-else if(h)stamp(x-.6,6,1.24,j?['..##','.##.','##..','.##.','..##']:['##..','.##.','..##','.##.','##..'])
-else if(o)stamp(x-1,6.8,1.16,['#..#','.##.','.##.','#..#'])
-else stamp(x,5.45,1.28,['.##.','####','####','####','.##.'])}
-stamp(26.7,h?11.8:12,1.1,h?['.##.','#..#','.##.']:o?['.##.','#..#']:z?['.##.']:['#..#','.##.'])
-})
-if(z)stamp(38,1+f,1,['####','..#.','.#..','####'])
-if(h)heat(f,29,1);if(o)lost(f,45,2)
+﻿<!doctype html><meta charset=utf-8><title>Tuş · 03</title>
+<style>body{background:#eaeae6;font:16px Segoe UI}canvas{display:block}</style>
+<body><script src="tus.js"></script><script>
+const out=(key,a)=>{let p=$.createElement('p');p.dataset.key=key;p.textContent=typeof a==='string'?a:a.toDataURL().split(',')[1];$.body.append(p)}
+function atlas(s,lcd){
+ let cols=lcd?6:5,w=(lcd?24:56)*s,h=(lcd?12:40)*s
+ let a=canvas(cols*w,4*h),g=c
+ for(let i=0;i<cols*4;i++)g.drawImage(tile(s,i,lcd),i%cols*w,Math.floor(i/cols)*h)
+ out((lcd?'lcd':'govde')+'-'+s*100,a)
 }
-function lost(f,x,y){stamp(x,y+[0,.6,1,.4][f],1.24,['.#####.','#.....#','..###..','.......','...#.#.','....#..','...#.#.'])}
-function heat(f,x,y){for(let i=0;i<3;i++)stamp(x+i*4,y+((i+Math.floor(f/2))%2),1.24,['.#','#.','.#','#.'])}
-function frame(state, index, scale) {
-    const w = 56 * scale, h = 40 * scale
-    const big = canvas(w * 4, h * 4)
-    S = 4 * scale
-    c.scale(S, S)
-    mini(state, index)
-    const result = canvas(w, h)
-    c.imageSmoothingQuality = 'high'
-    c.drawImage(big, 0, 0, w, h)
-    const pixels = c.getImageData(0, 0, w, h).data
-    const p = $.createElement('p')
-    p.textContent = btoa(String.fromCharCode(...pixels))
-    $.body.append(p, result)
-}
-
-for (const scale of [1, 1.25, 1.5, 2]) {
-    for (const [state, count] of [6, 2, 4, 4].entries()) {
-        for (let i = 0; i < count; i++) frame(state, i, scale)
-    }
+for(const s of [1,1.25,1.5,2]){
+ atlas(s,false)
+ atlas(s,true)
 }
 </script>
