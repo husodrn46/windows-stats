@@ -92,6 +92,16 @@ pub fn set_font_family(name: &str) -> bool {
     DW.with(|e| e.borrow_mut().as_mut().map(|e| e.set_family(name))).unwrap_or(true)
 }
 
+thread_local! {
+    static DOT_CHARTS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Draw the charts of this thread as a grid of dots, like a small LCD (Settings > Appearance >
+/// Chart style), instead of a line over a fill.
+pub fn set_dot_charts(on: bool) {
+    DOT_CHARTS.with(|d| d.set(on));
+}
+
 /// Whether a font family is installed (DirectWrite; assumed true when it is unavailable).
 pub fn font_installed(name: &str) -> bool {
     DW.with(|e| e.borrow().as_ref().map(|e| e.has_family(name))).unwrap_or(true)
@@ -249,6 +259,10 @@ impl Canvas {
         if w <= 1 || h <= 0 || values.is_empty() {
             return;
         }
+        if DOT_CHARTS.with(|d| d.get()) {
+            self.dot_chart((x, y, w, h), values, line, line_w, down);
+            return;
+        }
         let pts = chart_points(x, y, w, h, values, down);
         if pts.is_empty() {
             return;
@@ -275,6 +289,49 @@ impl Canvas {
         // a soft glow under the line, then the line
         self.polyline(&pts, line.alpha(0.22), line_w * 3.2, y, y + h);
         self.polyline(&pts, line, line_w, y, y + h);
+    }
+
+    /// The dot style of `area_chart`: square dots on a grid whose pitch follows the line width
+    /// (3 px at 100 %), unlit dots faint, each column lit up to its value (at least one dot
+    /// while there is any activity, so a quiet machine still shows a live chart). The grid sits
+    /// in the middle of the box; the newest value is the rightmost column.
+    fn dot_chart(&mut self, rect: (i32, i32, i32, i32), values: &[f32], c: Color, line_w: f32, down: bool) {
+        let Some(g) = DotGrid::new(rect, line_w) else { return };
+        let lit = g.lit(rect, values, down);
+        let unlit = c.alpha(0.12);
+        for (col, &n) in (0..).zip(&lit) {
+            for row in 0..g.rows {
+                self.dot(&g, col, row, down, if row < n { c } else { unlit });
+            }
+        }
+    }
+
+    /// Two series in one box, `a` first, both filled with `fill` opacity under their line. As
+    /// dots each column shows the smaller value in front and the rest of the larger one above
+    /// it, so neither series hides the other.
+    pub fn area_chart_pair(&mut self, (x, y, w, h): (i32, i32, i32, i32), a: &[f32], b: &[f32], (ca, cb): (Color, Color), fill: f32, line_w: f32) {
+        if !DOT_CHARTS.with(|d| d.get()) {
+            self.area_chart(x, y, w, h, a, ca, ca.alpha(fill), line_w, false);
+            self.area_chart(x, y, w, h, b, cb, cb.alpha(fill), line_w, false);
+            return;
+        }
+        let rect = (x, y, w, h);
+        let Some(g) = DotGrid::new(rect, line_w) else { return };
+        let (la, lb) = (g.lit(rect, a, false), g.lit(rect, b, false));
+        let unlit = ca.alpha(0.12);
+        for (col, (&na, &nb)) in (0..).zip(la.iter().zip(&lb)) {
+            let (front, back) = if na <= nb { (ca, cb) } else { (cb, ca) };
+            for row in 0..g.rows {
+                let c = if row < na.min(nb) { front } else if row < na.max(nb) { back } else { unlit };
+                self.dot(&g, col, row, false, c);
+            }
+        }
+    }
+
+    /// One dot of a dot chart; row 0 sits on the baseline (the top edge when `down`).
+    fn dot(&mut self, g: &DotGrid, col: i32, row: i32, down: bool, c: Color) {
+        let top = if down { g.y0 + row * g.pitch } else { g.y0 + (g.rows - 1 - row) * g.pitch };
+        self.fill_rect(g.x0 + col * g.pitch, top, g.pitch - 1, g.pitch - 1, c);
     }
 
     /// Antialiased arc of a ring: centre (cx, cy), radius `r` to the middle of the stroke,
@@ -682,6 +739,56 @@ impl Canvas {
     }
 }
 
+/// The grid of a dot chart: `cols` x `rows` dots of `pitch - 1` px, centred in the chart box.
+struct DotGrid {
+    x0: i32,
+    y0: i32,
+    pitch: i32,
+    cols: i32,
+    rows: i32,
+}
+
+impl DotGrid {
+    fn new((x, y, w, h): (i32, i32, i32, i32), line_w: f32) -> Option<Self> {
+        let pitch = dot_pitch(line_w);
+        let (cols, rows) = (w / pitch, h / pitch);
+        (cols > 0 && rows > 0).then(|| Self { x0: x + (w - (cols * pitch - 1)) / 2, y0: y + (h - (rows * pitch - 1)) / 2, pitch, cols, rows })
+    }
+
+    /// Dots lit in each column for `values`: the highest value the area chart would reach over
+    /// the column's pixels.
+    fn lit(&self, (x, y, w, h): (i32, i32, i32, i32), values: &[f32], down: bool) -> Vec<i32> {
+        let mut level = vec![0f32; w.max(0) as usize];
+        for (px, py) in chart_points(x, y, w, h, values, down) {
+            let i = (px - 0.5).round() as i32 - x;
+            if (0..w).contains(&i) {
+                level[i as usize] = if down { (py - y as f32) / h as f32 } else { ((y + h) as f32 - py) / h as f32 };
+            }
+        }
+        (0..self.cols)
+            .map(|col| {
+                let left = self.x0 + col * self.pitch - x;
+                let v = (left..left + self.pitch).filter(|i| (0..w).contains(i)).map(|i| level[i as usize]).fold(0f32, f32::max);
+                dots_lit(v, self.rows)
+            })
+            .collect()
+    }
+}
+
+/// Grid pitch of a dot chart for a chart line `line_w` px wide: 3 px at 100 % (2 px dots).
+fn dot_pitch(line_w: f32) -> i32 {
+    ((line_w * 2.4).round() as i32).max(3)
+}
+
+/// Dots lit in a column of `rows` for a value 0..1: rounded, but one as soon as there is
+/// anything to show.
+fn dots_lit(v: f32, rows: i32) -> i32 {
+    if v <= 0.005 {
+        return 0;
+    }
+    ((v.min(1.0) * rows as f32).round() as i32).clamp(1, rows)
+}
+
 /// Points of a chart: one per column, at the column centre, newest at the right edge. Fewer
 /// samples than columns are stretched across the width (linear interpolation); more are cut to
 /// the last `w`. y is the line's height for the value (from the bottom, or from the top `down`).
@@ -920,5 +1027,65 @@ mod tests {
         assert!(painted(&c, 32, 20), "round end at 3 o'clock");
         assert!(!painted(&c, 20, 32), "no 6 o'clock");
         assert!(!painted(&c, 7, 20), "no 9 o'clock");
+    }
+
+    #[test]
+    fn dot_grid_follows_the_line_width() {
+        assert_eq!(dot_pitch(1.0), 3);
+        assert_eq!(dot_pitch(1.25), 3, "strip at 100 %");
+        assert_eq!(dot_pitch(1.5), 4, "panel at 100 %");
+        assert_eq!(dot_pitch(2.25), 5, "panel at 150 %");
+        assert_eq!(dots_lit(0.0, 10), 0);
+        assert_eq!(dots_lit(0.01, 10), 1, "any activity lights one dot");
+        assert_eq!(dots_lit(0.5, 10), 5);
+        assert_eq!(dots_lit(0.96, 10), 10);
+        assert_eq!(dots_lit(3.0, 10), 10);
+    }
+
+    #[test]
+    fn dot_chart_lights_columns_up_to_their_value() {
+        let mut c = Canvas::new();
+        c.resize(30, 30);
+        c.clear();
+        // 10 x 10 cells of 3 px (2 px dots): the newest value (right) full, the oldest empty
+        c.dot_chart((0, 0, 30, 30), &[0.0, 0.0, 1.0], WHITE, 1.25, false);
+        assert!(painted(&c, 28, 1) && painted(&c, 28, 28), "the rightmost column is lit top to bottom");
+        assert!(!painted(&c, 1, 28), "the leftmost column only has faint dots");
+        assert!(!painted(&c, 29, 28) && !painted(&c, 28, 29), "a gap after each dot");
+        // hanging from the top (lower half of a mirrored chart)
+        c.clear();
+        c.dot_chart((0, 0, 30, 30), &[0.5, 0.5], WHITE, 1.25, true);
+        assert!(painted(&c, 1, 1) && painted(&c, 1, 13), "top half lit");
+        assert!(!painted(&c, 1, 16) && !painted(&c, 1, 28), "bottom half faint");
+    }
+
+    #[test]
+    fn dot_pair_keeps_the_smaller_series_in_front() {
+        let solid = |col: Color| {
+            let mut one = Canvas::new();
+            one.resize(1, 1);
+            one.clear();
+            one.fill_rect(0, 0, 1, 1, col);
+            one.px[0]
+        };
+        let (red, white) = (solid(RED), solid(WHITE));
+        let mut c = Canvas::new();
+        c.resize(30, 30);
+        set_dot_charts(true);
+        // a at half, b full: a's 5 dots in front at the bottom, b's other 5 above them
+        c.clear();
+        c.area_chart_pair((0, 0, 30, 30), &[0.5, 0.5], &[1.0, 1.0], (RED, WHITE), 0.3, 1.25);
+        assert_eq!(c.px[(28 * 30 + 1) as usize], red, "bottom dot: the smaller series");
+        assert_eq!(c.px[(16 * 30 + 1) as usize], red, "5th dot from the bottom");
+        assert_eq!(c.px[(13 * 30 + 1) as usize], white, "6th dot: the larger series");
+        assert_eq!(c.px[31], white, "top dot");
+        // the other way round: b is the smaller one and stays visible
+        c.clear();
+        c.area_chart_pair((0, 0, 30, 30), &[1.0, 1.0], &[0.3, 0.3], (RED, WHITE), 0.3, 1.25);
+        assert_eq!(c.px[(28 * 30 + 1) as usize], white);
+        assert_eq!(c.px[(22 * 30 + 1) as usize], white, "3rd dot from the bottom");
+        assert_eq!(c.px[(19 * 30 + 1) as usize], red);
+        assert_eq!(c.px[31], red);
+        set_dot_charts(false);
     }
 }

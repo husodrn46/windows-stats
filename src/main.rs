@@ -257,6 +257,7 @@ fn main() {
     widgets::normalize(&mut cfg.widgets);
     i18n::set_language(&cfg.language);
     canvas::set_font_family(&cfg.font_family);
+    canvas::set_dot_charts(cfg.chart_style == "dots");
     let floating = cfg.mode == "floating";
     unsafe {
         // per-monitor DPI where Windows offers it (10 1607+), system DPI awareness otherwise
@@ -1335,6 +1336,7 @@ impl App {
         self.cfg.sanitize();
         i18n::set_language(&self.cfg.language);
         canvas::set_font_family(&self.cfg.font_family);
+        canvas::set_dot_charts(self.cfg.chart_style == "dots");
         self.popup.opacity = backdrop::Opacity::from_config(&self.cfg.popup_opacity);
         self.cfg.save();
         self.widgets = widgets::build(&self.cfg.widgets);
@@ -1579,6 +1581,7 @@ impl App {
         widgets::normalize(&mut self.cfg.widgets);
         i18n::set_language(&self.cfg.language);
         canvas::set_font_family(&self.cfg.font_family);
+        canvas::set_dot_charts(self.cfg.chart_style == "dots");
         self.widgets = widgets::build(&self.cfg.widgets);
         self.popup.opacity = backdrop::Opacity::from_config(&self.cfg.popup_opacity);
         self.reconfigure();
@@ -2205,6 +2208,8 @@ const MENU_BAR_BASE: usize = 500;
 const MENU_LANG_BASE: usize = 600;
 const TOP_COUNTS: &[u32] = &[5, 8, 10, 15, 20];
 const CHART_WIDTHS: &[(u32, &str)] = &[(34, "menu.small"), (48, "menu.medium"), (64, "menu.large"), (96, "menu.extra_large")];
+/// Chart styles offered in the settings: (config value, label key).
+pub const CHART_STYLES: [(&str, &str); 2] = [("area", "settings.chart_area"), ("dots", "settings.chart_dots")];
 /// Font size submenu entries; the settings stepper walks FONT_STEPS (80% to 200%).
 const FONT_SIZES: &[f32] = &[0.85, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0];
 const FONT_STEPS: &[f32] = &[0.8, 0.85, 0.9, 1.0, 1.1, 1.15, 1.2, 1.3, 1.4, 1.5, 1.6, 1.75, 1.85, 2.0];
