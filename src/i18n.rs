@@ -141,6 +141,21 @@ pub fn current() -> String {
     CURRENT.with(|c| c.borrow().clone())
 }
 
+/// Upper case for the engraved caps labels; Turkish and Azerbaijani keep the dot of i (i -> İ,
+/// ı -> I), which `str::to_uppercase` does not know about.
+pub fn upper(s: &str) -> String {
+    let dotted = matches!(current().as_str(), "tr" | "az");
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            'i' if dotted => out.push('İ'),
+            'ı' if dotted => out.push('I'),
+            _ => out.extend(ch.to_uppercase()),
+        }
+    }
+    out
+}
+
 /// True when the active language writes decimals with a comma ("0,5" in Turkish, German,
 /// French...), false for a point (English, Japanese, Korean, Chinese).
 pub fn decimal_comma() -> bool {

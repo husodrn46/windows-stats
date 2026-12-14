@@ -1,7 +1,8 @@
 //! Click popup: a top-level layered window anchored to the clicked widget
 //! showing details for that module. Content is drawn with the same Canvas as the strip.
 
-use crate::canvas::{Canvas, Color, FW_NORMAL, FW_SEMIBOLD, FontSpec, GREEN, RED, YELLOW};
+use crate::analog;
+use crate::canvas::{Canvas, Color, FW_NORMAL, FW_SEMIBOLD, FontSpec, RED, YELLOW};
 use crate::metrics::MetricsData;
 use crate::util::{format_bytes, format_bytes_rate, format_duration, pcwstr, wide};
 use crate::i18n::{t, tf};
@@ -12,9 +13,10 @@ use windows::Win32::Foundation::{HINSTANCE, HWND, RECT};
 use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, GetDC, GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow, PAINTSTRUCT, ReleaseDC};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-const WIDTH_DIP: f32 = 300.0;
-const PAD_DIP: f32 = 14.0;
-const RADIUS_DIP: f32 = 10.0;
+/// The panel is a small device lying across: the LCD screen on the left, readings on the right.
+const WIDTH_DIP: f32 = 620.0;
+const PAD_DIP: f32 = 16.0;
+const RADIUS_DIP: f32 = 14.0;
 const SHADOW_DIP: f32 = 14.0;
 
 
@@ -186,7 +188,8 @@ fn create_window(hinstance: HINSTANCE, class: &str, native: crate::backdrop::Mod
 
 impl Popup {
     pub fn new(hinstance: HINSTANCE, class: &str, opacity: crate::backdrop::Opacity) -> Option<Self> {
-        let (hwnd, backdrop, native) = create_window(hinstance, class, crate::backdrop::mode(), opacity)?;
+        // the device body is painted by the app: always the layered window, whatever DWM offers
+        let (hwnd, backdrop, native) = create_window(hinstance, class, crate::backdrop::Mode::Layered, opacity)?;
         let shadow = unsafe {
             let cls = wide("WindowsStatsShadow");
             CreateWindowExW(
@@ -531,7 +534,12 @@ impl Popup {
         self.content.resize(w - pad * 2, t.s(900.0));
         self.content.clear();
         let copied = self.copy_progress();
-        let mut ui = Ui { c: &mut self.content, t, w: w - pad * 2, y: 0, hover: self.hover, pie: None, tips: Vec::new(), hits: Vec::new(), icons: &mut self.icons, indent: 0, locks: &mut self.locks, frozen: &mut self.frozen, mouse: self.mouse, copied, day: self.day };
+        let p = analog::Palette::new(light, t.accent);
+        // the theme with the body's ink: temperature colours and the like start from it
+        let mut pt = t.clone();
+        pt.text = p.ink;
+        pt.dim = p.dim;
+        let mut ui = Ui { c: &mut self.content, t: &pt, p, x: 0, w: w - pad * 2, y: 0, pie: None, tips: Vec::new(), hits: Vec::new(), icons: &mut self.icons, indent: 0, locks: &mut self.locks, frozen: &mut self.frozen, mouse: self.mouse, copied, day: self.day };
         match kind {
             Kind::Cpu | Kind::Mascot => draw_cpu(&mut ui, m),
             Kind::Mem => draw_mem(&mut ui, m),
@@ -576,11 +584,15 @@ impl Popup {
             self.canvas.fill_rect(0, 0, w, h, card((overlay * 255.0).round() as u8));
         }
         if layered {
-            // like the DWM one: just a faint wide halo, no dark rim
-            let shadow = Color::rgba(0, 0, 0, if light { 26 } else { 70 });
+            // the device: a soft shadow under it, the body, a screw in each corner
+            let shadow = Color::rgba(0, 0, 0, if light { 46 } else { 110 });
             self.canvas.fill_shadow(sh, sh, w, h, r, blur as f32, sh_dy, shadow);
-            self.canvas.fill_round_rect(sh, sh, w, h, r, bg);
-            self.canvas.stroke_round_rect_r(sh, sh, w, h, r, t.dim.alpha(0.35));
+            let p = analog::Palette::new(light, t.accent);
+            analog::body(&mut self.canvas, (sh, sh, w, h), r, &p, bg.a);
+            let (inset, sr) = (t.s(9.0) as f32, t.s(3.5) as f32);
+            for (cx, cy) in [(inset, inset), (w as f32 - inset, inset), (inset, h as f32 - inset), (w as f32 - inset, h as f32 - inset)] {
+                analog::screw(&mut self.canvas, sh as f32 + cx, sh as f32 + cy, sr, &p);
+            }
         }
         self.canvas.blit(&self.content, sh + pad, sh + pad);
         // Export only our rendered pixels; no desktop or other windows are captured.
@@ -679,12 +691,32 @@ impl Popup {
 
 // ---------------------------------------------------------------- layout helper
 
+/// Width of the left column (LCD screen and keys) and the gap to the right one, in DIP.
+const LEFT_DIP: f32 = 320.0;
+const GAP_DIP: f32 = 18.0;
+/// Height of the LCD screen in DIP.
+const SCREEN_H_DIP: f32 = 118.0;
+const FW_BOLD: i32 = 700;
+
+/// What the LCD screen of a panel draws next to its big number.
+enum Chart<'v> {
+    /// one 0..1 series, oldest first
+    One(&'v [f32]),
+    /// two 0..1 series sharing a scale (download / upload, read / write) and the rate that
+    /// scale stands for, shown above the chart
+    Pair(&'v [f32], &'v [f32], String),
+    /// a level (battery) as a wide meter
+    Level(f32),
+}
+
 struct Ui<'a> {
     c: &'a mut Canvas,
     t: &'a Theme,
+    p: analog::Palette,
+    /// left edge and width of the column being laid out (see `split`)
+    x: i32,
     w: i32,
     y: i32,
-    hover: Option<usize>,
     pie: Option<PieGeom>,
     tips: Vec<Tip>,
     hits: Vec<Hit>,
@@ -701,9 +733,25 @@ struct Ui<'a> {
     day: bool,
 }
 
+fn upper(s: &str) -> String {
+    crate::i18n::upper(s)
+}
+
 impl Ui<'_> {
+    fn s(&self, dip: f32) -> i32 {
+        self.t.s(dip)
+    }
+
     fn font(&self, dip: f32, weight: i32) -> FontSpec {
-        FontSpec { px: self.t.s(dip), weight }
+        FontSpec { px: self.t.s(dip), weight, mono: false }
+    }
+
+    fn mono(&self, dip: f32, weight: i32) -> FontSpec {
+        FontSpec::mono(self.t.s(dip), weight)
+    }
+
+    fn over(&self, x: i32, y: i32, w: i32, h: i32) -> bool {
+        self.mouse.is_some_and(|(mx, my)| mx >= x && mx < x + w && my >= y && my < y + h)
     }
 
     /// Text clipped to `max_w` with an ellipsis; a clipped label is remembered so hovering it
@@ -713,153 +761,277 @@ impl Ui<'_> {
         if tw > max_w {
             self.tips.push(Tip { x, y, w: max_w.max(1), h: th, font, text: text.to_string() });
         }
-        self.c.draw_text_clipped(text, x, y, max_w, font, c)
+        self.c.draw_text_clipped(text, x, y, max_w.max(1), font, c)
     }
 
     fn space(&mut self, dip: f32) {
         self.y += self.t.s(dip);
     }
 
-    fn title(&mut self, title: &str, subtitle: &str) {
-        self.title_r(title, subtitle, "");
+    /// Lay out two columns side by side from the current line: the screen and its keys on the
+    /// left, the readings on the right; continues below the taller one at full width.
+    fn split(&mut self, left: impl FnOnce(&mut Self), right: impl FnOnce(&mut Self)) {
+        let (x0, w0, top) = (self.x, self.w, self.y);
+        let (lw, gap) = (self.s(LEFT_DIP).min(w0 / 2 + self.s(30.0)), self.s(GAP_DIP));
+        self.w = lw;
+        left(self);
+        let left_end = self.y;
+        self.x = x0 + lw + gap;
+        self.w = w0 - lw - gap;
+        self.y = top;
+        right(self);
+        let right_end = self.y;
+        self.x = x0;
+        self.w = w0;
+        self.y = left_end.max(right_end);
     }
 
-    /// Title with a subtitle line that also carries a short right-aligned text.
-    fn title_r(&mut self, title: &str, subtitle: &str, right: &str) {
-        let f = self.font(15.0, FW_SEMIBOLD);
-        let (_, h) = self.c.draw_text(title, 0, self.y, f, self.t.text);
-        self.y += h;
-        if !subtitle.is_empty() || !right.is_empty() {
-            let f = self.font(9.5, FW_NORMAL);
-            let mut max_w = self.w;
-            if !right.is_empty() {
-                let (rw, _) = self.c.measure_text(right, f);
-                self.c.draw_text(right, self.w - rw, self.y, f, self.t.dim);
-                max_w -= rw + self.t.s(8.0);
+    /// Two equal columns for lists (interfaces, disks, accessories): items alternate.
+    fn halves<T>(&mut self, items: &[T], mut draw: impl FnMut(&mut Self, &T)) {
+        if items.len() < 2 {
+            for it in items {
+                draw(self, it);
             }
-            let (_, h) = self.clipped(subtitle, 0, self.y, max_w, f, self.t.dim);
-            self.y += h;
+            return;
         }
+        let (x0, w0, top) = (self.x, self.w, self.y);
+        let gap = self.s(GAP_DIP);
+        let half = (w0 - gap) / 2;
+        let mut ends = [top, top];
+        for (i, it) in items.iter().enumerate() {
+            let col = i % 2;
+            self.x = x0 + col as i32 * (half + gap);
+            self.w = half;
+            self.y = ends[col];
+            draw(self, it);
+            ends[col] = self.y;
+        }
+        self.x = x0;
+        self.w = w0;
+        self.y = ends[0].max(ends[1]);
+    }
+
+    /// LED, engraved title and a short line on the right ("İŞLEMCİ ... INTEL CORE 7 240H").
+    fn header(&mut self, title: &str, meta: &str) {
+        let f = self.mono(11.5, FW_BOLD);
+        let title = upper(title);
+        let (tw, th) = self.c.measure_text(&title, f);
+        let r = self.s(3.5) as f32;
+        analog::led(self.c, self.x as f32 + r + 1.0, self.y as f32 + th as f32 / 2.0, r, true, &self.p);
+        let tx = self.x + self.s(14.0);
+        self.c.draw_text(&title, tx, self.y, f, self.p.ink);
+        if !meta.is_empty() {
+            let mf = self.mono(9.5, FW_NORMAL);
+            let meta = upper(meta);
+            let (mw, mh) = self.c.measure_text(&meta, mf);
+            let max = self.x + self.w - (tx + tw + self.s(18.0));
+            let w = mw.min(max);
+            self.clipped(&meta, self.x + self.w - w, self.y + (th - mh) / 2, max, mf, self.p.dim);
+        }
+        self.y += th + self.s(12.0);
+    }
+
+    /// Small engraved caption above a group, with an optional note on the right.
+    fn caption(&mut self, name: &str, right: &str) {
         self.space(10.0);
-    }
-
-    /// Title with the module's current value large on the right ("İşlemci ... %24") and the
-    /// subtitle line below.
-    fn title_v(&mut self, title: &str, subtitle: &str, value: &str, color: Color) {
-        let f = self.font(15.0, FW_SEMIBOLD);
-        let vf = self.font(22.0, FW_SEMIBOLD);
-        let (_, th) = self.c.measure_text(title, f);
-        let (vw, vh) = self.c.measure_text(value, vf);
-        // the big value sits on the title line, its baseline a little below the title's
-        let row = th.max(vh - self.t.s(6.0));
-        self.c.draw_text(title, 0, self.y + row - th, f, self.t.text);
-        self.c.draw_text(value, self.w - vw, self.y + row - vh + self.t.s(3.0), vf, color);
-        self.y += row;
-        if !subtitle.is_empty() {
-            let f = self.font(9.5, FW_NORMAL);
-            let (_, h) = self.clipped(subtitle, 0, self.y, self.w - vw - self.t.s(8.0), f, self.t.dim);
-            self.y += h;
+        let f = self.mono(9.0, FW_SEMIBOLD);
+        let (_, h) = self.c.measure_text("X", f);
+        let note = upper(right);
+        let rw = if note.is_empty() { 0 } else { self.c.measure_text(&note, f).0 };
+        if rw > 0 {
+            self.c.draw_text(&note, self.x + self.w - rw, self.y, f, self.p.faint);
         }
-        self.space(10.0);
-    }
-
-    /// "Now | Last 24 hours" tabs under the title, when there is a history to show; returns
-    /// whether the 24-hour view is on.
-    fn tabs(&mut self, history: bool) -> bool {
-        if !history {
-            return false;
-        }
-        let f = self.font(9.5, FW_NORMAL);
-        let (pad_x, pad_y) = (self.t.s(10.0), self.t.s(3.0));
-        let labels = [t("popup.now"), t("popup.last_24h")];
-        let sizes: Vec<(i32, i32)> = labels.iter().map(|l| self.c.measure_text(l, f)).collect();
-        let h = sizes.iter().map(|s| s.1).max().unwrap_or(0) + pad_y * 2;
-        let total: i32 = sizes.iter().map(|s| s.0 + pad_x * 2).sum::<i32>() + self.t.s(4.0);
-        let r = self.t.s(4.0) as f32;
-        self.c.fill_round_rect(0, self.y, total, h, r, self.t.text.alpha(0.06));
-        let mut x = self.t.s(2.0);
-        for (i, (label, (lw, lh))) in labels.iter().zip(sizes).enumerate() {
-            let w = lw + pad_x * 2;
-            let on = (i == 1) == self.day;
-            if on {
-                self.c.fill_round_rect(x, self.y + self.t.s(2.0), w, h - self.t.s(4.0), r - 1.0, self.t.text.alpha(0.12));
-            }
-            self.c.draw_text(label, x + pad_x, self.y + (h - lh) / 2, f, if on { self.t.text } else { self.t.dim });
-            self.hits.push(Hit { x, y: self.y, w, h, action: Action::Range(i == 1) });
-            x += w;
-        }
-        self.y += h + self.t.s(8.0);
-        self.day
-    }
-
-    /// Two label / value pairs side by side ("System 8%   User 16%").
-    fn row2(&mut self, a: (&str, &str), b: (&str, &str)) {
-        let f = self.font(11.0, FW_NORMAL);
-        let half = (self.w - self.t.s(16.0)) / 2;
-        let mut h = 0;
-        for (i, (label, value)) in [a, b].into_iter().enumerate() {
-            let x = if i == 0 { 0 } else { half + self.t.s(16.0) };
-            let (vw, vh) = self.c.measure_text(value, f);
-            self.clipped(label, x, self.y, half - vw - self.t.s(6.0), f, self.t.dim);
-            self.c.draw_text(value, x + half - vw, self.y, f, self.t.text);
-            h = h.max(vh);
-        }
-        self.y += h + self.t.s(3.0);
+        let max = self.w - rw - self.s(10.0);
+        self.clipped(&upper(name), self.x, self.y, max, f, self.p.dim);
+        self.y += h + self.s(7.0);
     }
 
     fn section(&mut self, name: &str) {
-        self.space(8.0);
-        let f = self.font(9.5, FW_SEMIBOLD);
-        let (_, h) = self.c.draw_text(&name.to_uppercase(), 0, self.y, f, self.t.dim);
-        self.y += h + self.t.s(4.0);
+        self.caption(name, "");
+    }
+
+    /// Engraved divider.
+    fn hair(&mut self) {
+        self.space(4.0);
+        analog::hair(self.c, self.x, self.y, self.w, self.s(2.0), &self.p);
+        self.space(10.0);
+    }
+
+    /// The LCD screen: a caption, the value large in dot glyphs and up to two short lines on
+    /// the left, the chart on the right.
+    fn screen(&mut self, label: &str, big: &str, sub: &[String], chart: Chart) {
+        let (x, y, w, h) = (self.x, self.y, self.w, self.s(SCREEN_H_DIP));
+        let ring = self.s(3.0);
+        analog::well(self.c, x, y, w, h, self.s(11.0) as f32, &self.p);
+        let (gx, gy, gw, gh) = (x + ring, y + ring, w - ring * 2, h - ring * 2);
+        analog::glass(self.c, gx, gy, gw, gh, self.s(8.0) as f32);
+        let left = self.s(104.0);
+        let (lx, mut ly) = (gx + self.s(10.0), gy + self.s(9.0));
+        let lf = self.mono(9.5, FW_NORMAL);
+        let lcd = self.p.lcd_text;
+        let (_, lh) = self.c.draw_text_clipped(&upper(label), lx, ly, left - self.s(14.0), lf, lcd.alpha(0.9));
+        ly += lh + self.s(8.0);
+        // the largest dot pitch at which the number fits beside the chart
+        let avail = left - self.s(16.0);
+        let mut pitch = self.s(5.0);
+        while pitch > 2 && analog::dot_width(big, pitch) > avail {
+            pitch -= 1;
+        }
+        analog::dot_text(self.c, big, lx, ly, pitch, &self.p);
+        ly += 7 * pitch + self.s(9.0);
+        let sf = self.mono(8.5, FW_NORMAL);
+        for line in sub.iter().take(2) {
+            let (_, sh) = self.c.draw_text_clipped(&upper(line), lx, ly, left - self.s(14.0), sf, lcd.alpha(0.6));
+            ly += sh + self.s(2.0);
+        }
+        // whole cells only, the grid flush with the right and bottom margins
+        let pitch = self.s(4.0);
+        let margin = self.s(9.0);
+        // a pair's scale sits right-aligned above its chart
+        let mut top = margin;
+        if let Chart::Pair(_, _, scale) = &chart {
+            if !scale.is_empty() {
+                let note = upper(scale);
+                let (nw, nh) = self.c.measure_text(&note, sf);
+                self.c.draw_text(&note, gx + gw - margin - nw, gy + self.s(7.0), sf, lcd.alpha(0.6));
+                top = self.s(7.0) + nh + self.s(4.0);
+            }
+        }
+        let (cw, ch) = ((gw - left - margin) / pitch * pitch, (gh - top - margin) / pitch * pitch);
+        let (cx, cy) = (gx + gw - margin - cw, gy + gh - margin - ch);
+        match chart {
+            Chart::One(v) => analog::dot_chart(self.c, (cx, cy, cw, ch), pitch, v, &self.p),
+            Chart::Pair(a, b, _) => analog::dot_pair(self.c, (cx, cy, cw, ch), pitch, a, b, &self.p),
+            Chart::Level(f) => {
+                let mh = (self.s(28.0) / pitch * pitch).max(pitch);
+                analog::dot_meter(self.c, (cx, cy + (ch - mh) / 2, cw, mh), pitch, f, &self.p)
+            }
+        }
+        self.y += h + self.s(12.0);
+    }
+
+    /// One physical key; returns its width. `led` lights the LED in front of the label.
+    fn key(&mut self, label: &str, x: i32, pressed: bool, action: Option<Action>) -> i32 {
+        let f = self.font(10.5, FW_BOLD);
+        let label = upper(label);
+        let (tw, th) = self.c.measure_text(&label, f);
+        let led = if pressed { self.s(11.0) } else { 0 };
+        let (w, h) = (tw + led + self.s(22.0), self.s(26.0));
+        let hover = action.is_some() && self.over(x, self.y, w, h);
+        let (ink, dy) = analog::key(self.c, (x, self.y, w, h), self.s(6.0) as f32, pressed, hover, &self.p);
+        let tx = x + self.s(11.0) + led;
+        if pressed {
+            let r = self.s(2.5) as f32;
+            analog::led(self.c, (x + self.s(11.0)) as f32 + r, (self.y + dy + h / 2) as f32, r, true, &self.p);
+        }
+        self.c.draw_text(&label, tx, self.y + dy + (h - th) / 2, f, ink);
+        if let Some(a) = action {
+            self.hits.push(Hit { x, y: self.y, w, h, action: a });
+        }
+        w
+    }
+
+    /// The "Now | Last 24 hours" keys under the screen (when there is a history), and on the
+    /// right a legend or the speaker grille. Legend entries with an action switch a series.
+    fn keys(&mut self, history: bool, legend: &[(String, Color, bool, Option<Action>)]) -> bool {
+        let top = self.y;
+        let h = self.s(26.0);
+        let mut x = self.x;
+        if history {
+            x += self.key(&t("popup.now"), x, !self.day, Some(Action::Range(false))) + self.s(7.0);
+            x += self.key(&t("popup.last_24h"), x, self.day, Some(Action::Range(true))) + self.s(7.0);
+        }
+        if legend.is_empty() {
+            let gw = self.s(60.0);
+            if self.x + self.w - gw > x + self.s(10.0) {
+                analog::grille(self.c, self.x + self.w - gw, top + (h - self.s(14.0)) / 2 + self.s(2.0), gw, self.s(14.0), self.s(5.0), &self.p);
+            }
+        } else {
+            let f = self.mono(9.0, FW_NORMAL);
+            let sq = self.s(8.0);
+            let gap = self.s(14.0);
+            let widths: Vec<i32> = legend.iter().map(|(l, ..)| self.c.measure_text(&upper(l), f).0 + sq + self.s(6.0)).collect();
+            let total: i32 = widths.iter().sum::<i32>() + gap * (legend.len() as i32 - 1);
+            let mut lx = (self.x + self.w - total).max(x + self.s(6.0));
+            let (_, th) = self.c.measure_text("X", f);
+            let ty = top + (h - th) / 2 + self.s(2.0);
+            for ((label, col, on, action), w) in legend.iter().zip(widths) {
+                let a = if *on { 1.0 } else { 0.3 };
+                self.c.fill_round_rect(lx, ty + (th - sq) / 2, sq, sq, self.s(2.0) as f32, col.alpha(a));
+                self.c.draw_text(&upper(label), lx + sq + self.s(6.0), ty, f, self.p.dim.alpha(if *on { 1.0 } else { 0.55 }));
+                if let Some(act) = action {
+                    self.hits.push(Hit { x: lx, y: top, w, h, action: act.clone() });
+                }
+                lx += w + gap;
+            }
+        }
+        self.y = top + h + self.s(14.0);
+        history && self.day
+    }
+
+    /// Readings in two columns: an engraved label over the value.
+    fn read(&mut self, items: &[(String, String, Color)]) {
+        let gap = self.s(14.0);
+        let col_w = (self.w - gap) / 2;
+        let (lf, vf) = (self.mono(8.5, FW_SEMIBOLD), self.font(14.0, FW_SEMIBOLD));
+        let (_, lh) = self.c.measure_text("X", lf);
+        let (_, vh) = self.c.measure_text("X", vf);
+        for pair in items.chunks(2) {
+            for (j, (label, value, col)) in pair.iter().enumerate() {
+                let x = self.x + j as i32 * (col_w + gap);
+                self.clipped(&upper(label), x, self.y, col_w, lf, self.p.dim);
+                self.clipped(value, x, self.y + lh + self.s(4.0), col_w, vf, *col);
+            }
+            self.y += lh + vh + self.s(14.0);
+        }
+        self.y -= self.s(4.0);
     }
 
     fn row(&mut self, label: &str, value: &str) {
-        self.row_colored(label, value, self.t.text);
+        self.row_colored(label, value, self.p.ink);
     }
 
     fn row_colored(&mut self, label: &str, value: &str, color: Color) {
-        self.row_lv(label, value, self.t.dim, color);
+        self.row_lv(label, value, self.p.dim, color);
     }
 
-    /// Row with explicit label and value colours.
+    /// Label on the left, value on the right in the mono face.
     fn row_lv(&mut self, label: &str, value: &str, label_color: Color, color: Color) {
-        let f = self.font(11.0, FW_NORMAL);
-        let (vw, mut h) = self.c.measure_text(value, f);
-        if value.is_empty() {
-            // label-only row: take the height from the label, an empty string measures 0
-            h = self.c.measure_text(label, f).1;
-        }
-        self.clipped(label, self.indent, self.y, self.w - self.indent - vw - self.t.s(8.0), f, label_color);
-        self.c.draw_text(value, self.w - vw, self.y, f, color);
-        self.y += h + self.t.s(3.0);
+        let (f, vf) = (self.font(11.0, FW_NORMAL), self.mono(10.5, FW_NORMAL));
+        let (vw, vh) = self.c.measure_text(value, vf);
+        let (_, lh) = self.c.measure_text("X", f);
+        let h = lh.max(vh);
+        self.clipped(label, self.x + self.indent, self.y, self.w - self.indent - vw - self.s(8.0), f, label_color);
+        self.c.draw_text(value, self.x + self.w - vw, self.y + (h - vh) / 2, vf, color);
+        self.y += h + self.s(4.0);
     }
 
     /// Process row: name, an optional small dim tag in front of the value, the value.
     fn proc_row(&mut self, label: &str, tag: Option<&str>, value: &str) {
-        let f = self.font(11.0, FW_NORMAL);
-        let (vw, h) = self.c.measure_text(value, f);
-        let mut right = self.w - vw - self.t.s(8.0);
+        let (f, vf) = (self.font(11.5, FW_NORMAL), self.mono(10.5, FW_NORMAL));
+        let (vw, vh) = self.c.measure_text(value, vf);
+        let (_, h) = self.c.measure_text("X", f);
+        let mut right = self.x + self.w - vw - self.s(8.0);
         if let Some(tag) = tag {
-            let ft = self.font(9.0, FW_NORMAL);
+            let ft = self.mono(8.5, FW_NORMAL);
             let (tw, th) = self.c.measure_text(tag, ft);
             right -= tw;
-            self.c.draw_text(tag, right, self.y + (h - th) / 2, ft, self.t.dim.alpha(0.8));
-            right -= self.t.s(6.0);
+            self.c.draw_text(tag, right, self.y + (h - th) / 2, ft, self.p.faint);
+            right -= self.s(6.0);
         }
-        self.clipped(label, self.indent, self.y, right - self.indent, f, self.t.dim);
-        self.c.draw_text(value, self.w - vw, self.y, f, self.t.text);
-        self.y += h + self.t.s(3.0);
+        self.clipped(label, self.x + self.indent, self.y, right - self.x - self.indent, f, self.p.ink);
+        self.c.draw_text(value, self.x + self.w - vw, self.y + (h - vh) / 2, vf, self.p.ink);
+        self.y += h + self.s(3.0);
     }
 
-    /// Dim line of segments joined with `sep`; a segment with a copy text is a click-to-copy
+    /// Dim mono line of segments joined with `sep`; a segment with a copy text is a click-to-copy
     /// target with its own hit and a "Copy" tooltip.
     fn info_row(&mut self, segs: &[(String, Option<String>)], sep: &str, color: Color) {
-        let f = self.font(11.0, FW_NORMAL);
+        let f = self.mono(9.0, FW_NORMAL);
         let h = self.c.measure_text("X", f).1;
-        // flush left, right under the interface name
-        let mut x = 0;
+        let mut x = self.x + self.indent;
         let ft = self.font(9.5, FW_NORMAL);
+        let end = self.x + self.w;
         for (i, (text, copy)) in segs.iter().enumerate() {
             if i > 0 {
                 let (w, _) = self.c.draw_text(sep, x, self.y, f, color);
@@ -873,27 +1045,27 @@ impl Ui<'_> {
             if let Some(p) = flash {
                 // accent glow behind the text that fades out
                 let (tw, _) = self.c.measure_text(text, f);
-                let pad = self.t.s(3.0);
-                self.c.fill_round_rect(x - pad, self.y, tw + pad * 2, h, pad as f32, self.t.accent.alpha(0.4 * (1.0 - p)));
-                col = self.t.text;
+                let pad = self.s(3.0);
+                self.c.fill_round_rect(x - pad, self.y, tw + pad * 2, h, pad as f32, self.p.cell.alpha(0.4 * (1.0 - p)));
+                col = self.p.ink;
             }
-            let (w, _) = self.c.draw_text_clipped(text, x, self.y, (self.w - x).max(1), f, col);
+            let (w, _) = self.c.draw_text_clipped(text, x, self.y, (end - x).max(1), f, col);
             if let Some(c) = copy {
                 self.hits.push(Hit { x, y: self.y, w, h, action: Action::Copy(c.clone()) });
                 let tip = if flash.is_some() { t("popup.copied") } else { t("popup.copy") };
                 self.tips.push(Tip { x, y: self.y, w, h, font: ft, text: tip });
             }
             x += w;
-            if x >= self.w {
+            if x >= end {
                 break;
             }
         }
-        self.y += h + self.t.s(3.0);
+        self.y += h + self.s(3.0);
     }
 
     /// Make the rows drawn since `from_y` react to a click.
     fn clickable(&mut self, from_y: i32, action: Action) {
-        self.hits.push(Hit { x: 0, y: from_y, w: self.w, h: self.y - from_y, action });
+        self.hits.push(Hit { x: self.x, y: from_y, w: self.w, h: self.y - from_y, action });
     }
 
     /// Text colour for a row that can be switched off: full when on, faded when off.
@@ -905,127 +1077,137 @@ impl Ui<'_> {
         }
     }
 
-    /// label | bar | value
-    fn bar_row(&mut self, label: &str, frac: f32, value: &str, color: Color) {
-        let f = self.font(10.5, FW_NORMAL);
-        let (vw, h) = self.c.measure_text(value, f);
-        let label_w = self.t.s(110.0);
-        let value_w = self.t.s(64.0).max(vw);
-        let bar_x = label_w + self.t.s(6.0);
-        let bar_w = self.w - bar_x - value_w - self.t.s(8.0);
-        let bar_h = self.t.s(6.0);
-        let by = self.y + (h - bar_h) / 2;
-        self.clipped(label, self.indent, self.y, label_w - self.indent, f, self.t.text);
-        self.c.fill_round_rect(bar_x, by, bar_w, bar_h, bar_h as f32 / 2.0, self.t.dim.alpha(0.18));
-        let fw = (bar_w as f32 * frac.clamp(0.0, 1.0)).round() as i32;
-        if fw > 0 {
-            self.c.fill_round_rect(bar_x, by, fw.max(bar_h), bar_h, bar_h as f32 / 2.0, color);
+    /// A small LCD meter in its bevelled ring.
+    fn mini_meter(&mut self, x: i32, y: i32, w: i32, frac: f32) -> i32 {
+        let pitch = self.s(3.0);
+        let ring = self.s(2.0);
+        let inner_w = (w - ring * 2 - self.s(8.0)) / pitch * pitch;
+        let h = pitch * 2 + ring * 2 + self.s(6.0);
+        analog::well(self.c, x, y, w, h, self.s(6.0) as f32, &self.p);
+        analog::glass(self.c, x + ring, y + ring, w - ring * 2, h - ring * 2, self.s(4.0) as f32);
+        analog::dot_meter(self.c, (x + ring + self.s(4.0), y + ring + self.s(3.0), inner_w, pitch * 2), pitch, frac, &self.p);
+        h
+    }
+
+    /// List row: name over a short mono line on the left, a meter and the value on the right.
+    fn meter_row(&mut self, name: &str, sub: &str, frac: Option<f32>, value: &str, color: Color) {
+        let (nf, sf, vf) = (self.font(11.5, FW_SEMIBOLD), self.mono(8.5, FW_NORMAL), self.mono(10.5, FW_NORMAL));
+        let (_, nh) = self.c.measure_text("X", nf);
+        let (_, sh) = self.c.measure_text("X", sf);
+        let h = nh + if sub.is_empty() { 0 } else { sh + self.s(2.0) };
+        let (vw, vh) = self.c.measure_text(value, vf);
+        let mut right = self.x + self.w - vw;
+        self.c.draw_text(value, right, self.y + (h - vh) / 2, vf, color);
+        if let Some(f) = frac {
+            let mw = self.s(96.0).min(self.w / 3);
+            right -= mw + self.s(10.0);
+            let mh = self.s(14.0);
+            self.mini_meter(right, self.y + (h - mh) / 2, mw, f);
         }
-        self.c.draw_text(value, self.w - vw, self.y, f, self.t.dim);
-        self.y += h + self.t.s(4.0);
-    }
-
-    fn chart_box(&mut self, h_dip: f32) -> (i32, i32, i32, i32) {
-        let h = self.t.s(h_dip);
-        let r = self.t.s(4.0) as f32;
-        self.c.fill_round_rect(0, self.y, self.w, h, r, self.t.dim.alpha(0.08));
-        self.c.stroke_round_rect_r(0, self.y, self.w, h, r, self.t.dim.alpha(0.25));
-        for q in [0.25f32, 0.5, 0.75] {
-            let gy = self.y + (h as f32 * q).round() as i32;
-            self.c.fill_rect(1, gy, self.w - 2, 1, self.t.dim.alpha(0.12));
+        let max = right - self.x - self.indent - self.s(10.0);
+        self.clipped(name, self.x + self.indent, self.y, max, nf, self.p.ink);
+        if !sub.is_empty() {
+            self.clipped(&upper(sub), self.x + self.indent, self.y + nh + self.s(2.0), max, sf, self.p.dim);
         }
-        let rect = (1, self.y + 1, self.w - 2, h - 2);
-        self.y += h + self.t.s(6.0);
-        rect
+        self.y += h + self.s(8.0);
     }
 
-    /// Single 0..1 series.
-    fn chart(&mut self, values: &[f32], h_dip: f32, color: Color) {
-        let (x, y, w, h) = self.chart_box(h_dip);
-        let lw = (1.5 * self.t.scale).max(1.0);
-        self.c.area_chart(x, y, w, h, values, color, color.alpha(0.4), lw, false);
-    }
-
-    /// Two series sharing an automatic scale (bytes/s etc).
-    fn chart2(&mut self, a: &[f32], b: &[f32], h_dip: f32, ca: Color, cb: Color, floor: f32) -> f32 {
-        let max = a.iter().chain(b.iter()).cloned().fold(floor, f32::max);
-        let na: Vec<f32> = a.iter().map(|v| v / max).collect();
-        let nb: Vec<f32> = b.iter().map(|v| v / max).collect();
-        let (x, y, w, h) = self.chart_box(h_dip);
-        let lw = (1.5 * self.t.scale).max(1.0);
-        self.c.area_chart_pair((x, y, w, h), &na, &nb, (ca, cb), 0.3, lw);
-        max
-    }
-
-    fn legend(&mut self, items: &[(&str, Color)]) {
-        let f = self.font(9.5, FW_NORMAL);
-        let mut x = 0;
-        let mut h = 0;
-        for (label, col) in items {
-            let r = self.t.s(3.0) as f32;
-            let (_, th) = self.c.measure_text(label, f);
-            h = th;
-            self.c.fill_circle(x as f32 + r, self.y as f32 + th as f32 / 2.0, r, *col);
-            x += self.t.s(9.0);
-            let (tw, _) = self.c.draw_text(label, x, self.y, f, self.t.dim);
-            x += tw + self.t.s(12.0);
+    /// Shares of a whole (where the memory goes): one LCD bar across, then a legend with the
+    /// amounts; hovering a run of the bar names it.
+    fn stack(&mut self, parts: &[(String, u64, Color, bool)], total: u64) {
+        if total == 0 {
+            return;
         }
-        self.y += h + self.t.s(4.0);
+        let (x, w) = (self.x, self.w);
+        let pitch = self.s(4.0);
+        let ring = self.s(3.0);
+        let h = pitch * 3 + ring * 2 + self.s(10.0);
+        analog::well(self.c, x, self.y, w, h, self.s(9.0) as f32, &self.p);
+        analog::glass(self.c, x + ring, self.y + ring, w - ring * 2, h - ring * 2, self.s(6.0) as f32);
+        let inner = (w - ring * 2 - self.s(16.0)) / pitch * pitch;
+        let (bx, by) = (x + ring + self.s(8.0), self.y + ring + self.s(5.0));
+        let shares: Vec<(f32, Color, bool)> = parts.iter().map(|(_, v, c, g)| (*v as f32 / total as f32, *c, *g)).collect();
+        // the last part is what is left: drawn unlit
+        let lit = &shares[..shares.len().saturating_sub(1)];
+        analog::dot_stack(self.c, (bx, by, inner, pitch * 3), pitch, lit, &self.p);
+        let tf9 = self.font(9.5, FW_NORMAL);
+        let mut acc = 0.0f32;
+        for (i, (label, v, ..)) in parts.iter().enumerate() {
+            let share = shares[i].0;
+            let (x0, x1) = ((acc * inner as f32) as i32, ((acc + share) * inner as f32) as i32);
+            acc += share;
+            if x1 > x0 {
+                let pctv = (share * 100.0).round() as i32;
+                self.tips.push(Tip { x: bx + x0, y: by, w: x1 - x0, h: pitch * 3, font: tf9, text: format!("{label}: {} ({})", format_bytes(*v), crate::i18n::percent(&pctv.to_string())) });
+            }
+        }
+        self.y += h + self.s(9.0);
+        // legend: square, caps name, amount
+        let f = self.mono(8.5, FW_NORMAL);
+        let sq = self.s(8.0);
+        let (_, th) = self.c.measure_text("X", f);
+        let mut lx = x;
+        for (i, (label, v, col, _)) in parts.iter().enumerate() {
+            let text = format!("{} {}", upper(label), format_bytes(*v));
+            let (tw, _) = self.c.measure_text(&text, f);
+            if lx + sq + self.s(6.0) + tw > x + w && lx > x {
+                lx = x;
+                self.y += th + self.s(6.0);
+            }
+            let c = if i + 1 == parts.len() { self.p.cell.alpha(0.25) } else { *col };
+            self.c.fill_round_rect(lx, self.y + (th - sq) / 2, sq, sq, self.s(2.0) as f32, c);
+            self.c.draw_text(&text, lx + sq + self.s(6.0), self.y, f, self.p.dim);
+            lx += sq + self.s(6.0) + tw + self.s(18.0);
+        }
+        self.y += th + self.s(4.0);
     }
 
-    /// Per-core bars in a box; E-cores drawn lighter, separated from P-cores by a gap.
-    /// Per-core bars. The two threads of an SMT core sit close together with the virtual one
-    /// drawn lighter; hovering a bar names the core and shows its load.
+    /// Per-core LED columns across the panel; E-cores and the second thread of an SMT core
+    /// burn dimmer, a gap parts P- and E-cores. Hovering a column names the core.
     fn cores(&mut self, cores: &[f32], classes: &[u8], breaks_at: &[bool], smt: &[bool], ids: &[u16]) {
         let n = cores.len().max(1) as i32;
-        let (x, y, w, h) = self.chart_box(56.0);
-        let pad = self.t.s(4.0);
-        let has_smt = smt.iter().any(|s| *s);
-        let gap_core = if has_smt { self.t.s(4.0) } else { self.t.s(2.0) };
-        let gap_thread = self.t.s(1.0);
-        let gap_at = |i: usize| -> i32 {
-            if i == 0 {
-                0
-            } else if smt.get(i).cloned().unwrap_or(false) {
-                gap_thread
-            } else {
-                gap_core
-            }
-        };
-        let gaps: i32 = (0..cores.len()).map(gap_at).sum();
+        let (x, w) = (self.x, self.w);
+        let ring = self.s(3.0);
+        let h = self.s(44.0);
+        analog::well(self.c, x, self.y, w, h, self.s(10.0) as f32, &self.p);
+        analog::glass(self.c, x + ring, self.y + ring, w - ring * 2, h - ring * 2, self.s(7.0) as f32);
+        let pitch = self.s(4.0);
+        let rows = (h - ring * 2 - self.s(10.0)) / pitch;
+        let top = self.y + ring + self.s(5.0);
         let breaks = if self.t.split_pe { breaks_at.iter().filter(|b| **b).count() as i32 } else { 0 };
-        let extra = self.t.s(4.0);
-        let per_break = 2 * extra + 1 + gap_core;
-        let bw = ((w - pad * 2 - gaps - breaks * per_break) / n).max(1);
-        let total = bw * n + gaps + breaks * per_break;
-        let mut bx = x + (w - total) / 2;
-        let max_h = (h - pad * 2) as f32;
-        let top = classes.iter().cloned().max().unwrap_or(0);
-        let hybrid = classes.iter().any(|c| *c != top);
+        let avail = w - ring * 2 - self.s(16.0) - breaks * pitch * 2;
+        // whole cells per core plus one empty column between cores
+        let per = (avail / n / pitch).max(2);
+        let cw = per - 1;
+        let total = per * n * pitch - pitch + breaks * pitch * 2;
+        let mut cx = x + (w - total) / 2;
+        let top_class = classes.iter().cloned().max().unwrap_or(0);
+        let hybrid = classes.iter().any(|c| *c != top_class);
         let f = self.font(9.5, FW_NORMAL);
         for (i, v) in cores.iter().enumerate() {
-            let class = classes.get(i).cloned().unwrap_or(top);
-            let is_smt = smt.get(i).cloned().unwrap_or(false);
-            bx += gap_at(i);
             if self.t.split_pe && breaks_at.get(i).cloned().unwrap_or(false) {
-                bx += extra;
-                self.c.fill_rect(bx, y + pad, 1, max_h as i32, self.t.dim.alpha(0.35));
-                bx += 1 + extra + gap_core;
+                cx += pitch * 2;
             }
-            let mut col = self.t.chart_color(Kind::Cpu, *v);
-            if class != top {
-                col = col.alpha(0.6);
+            let class = classes.get(i).cloned().unwrap_or(top_class);
+            let is_smt = smt.get(i).cloned().unwrap_or(false);
+            let dim = class != top_class || is_smt;
+            let lit = if *v <= 0.0 { 1 } else { ((v.min(1.0) * rows as f32).round() as i32).max(1) };
+            for c in 0..cw {
+                for r in 0..rows {
+                    let (px, py) = (cx + c * pitch, top + (rows - 1 - r) * pitch);
+                    if r < lit {
+                        let col = self.p.cell_at(lit - 1 - r);
+                        analog::cell(self.c, px, py, pitch, if dim { col.alpha(0.6) } else { col }, !dim);
+                    } else {
+                        analog::cell(self.c, px, py, pitch, self.p.cell_off(), false);
+                    }
+                }
             }
-            if is_smt {
-                col = col.alpha(0.55);
-            }
-            self.c.fill_rect(bx, y + pad, bw, max_h as i32, self.t.dim.alpha(0.1));
-            self.c.fill_bar(bx, y + h - pad, bw, (v * max_h).max(1.0), col);
             let id = ids.get(i).map(|d| d.to_string()).unwrap_or_else(|| i.to_string());
             let mut name = tf("popup.cpu_n", &[("n", &id)]);
             let mut tags: Vec<&str> = Vec::new();
             if hybrid {
-                tags.push(if class == top { "P" } else { "E" });
+                tags.push(if class == top_class { "P" } else { "E" });
             }
             if is_smt {
                 tags.push("SMT");
@@ -1033,82 +1215,27 @@ impl Ui<'_> {
             if !tags.is_empty() {
                 name = format!("{name} ({})", tags.join(", "));
             }
-            self.tips.push(Tip { x: bx, y: y + pad, w: bw, h: max_h as i32, font: f, text: format!("{name}: {}", pct(*v)) });
-            bx += bw;
+            self.tips.push(Tip { x: cx, y: top, w: cw * pitch, h: rows * pitch, font: f, text: format!("{name}: {}", pct(*v)) });
+            cx += per * pitch;
         }
-    }
-
-    /// Pie chart on the left, colour legend with values on the right. The hovered slice is
-    /// drawn lighter and slightly larger, its legend row in the text colour.
-    fn pie(&mut self, slices: &[(String, u64, Color)]) {
-        let total: u64 = slices.iter().map(|s| s.1).sum();
-        if total == 0 {
-            return;
-        }
-        let d = self.t.s(84.0);
-        let r = d as f32 / 2.0;
-        let cx = r + self.t.s(2.0) as f32;
-        let cy = self.y as f32 + r + self.t.s(2.0) as f32;
-        let tau = std::f32::consts::PI * 2.0;
-        let mut a = 0.0f32;
-        let mut geom = PieGeom { cx, cy, r, slices: Vec::new() };
-        for (i, (_, v, col)) in slices.iter().enumerate() {
-            let span = tau * (*v as f32 / total as f32);
-            let end = if i + 1 == slices.len() { tau } else { a + span };
-            let hovered = self.hover == Some(i);
-            let (rr, c) = if hovered { (r + self.t.s(3.0) as f32, lighten(*col)) } else { (r, *col) };
-            if end > a {
-                self.c.fill_pie(cx, cy, rr, a, end, c);
-            }
-            geom.slices.push((a, end));
-            a = end;
-        }
-        // thin separators between slices
-        for (s, _) in geom.slices.iter().skip(1) {
-            let ex = cx + s.sin() * r;
-            let ey = cy - s.cos() * r;
-            let steps = (r as i32).max(1);
-            for k in 0..=steps {
-                let f = k as f32 / steps as f32;
-                self.c.fill_rect((cx + (ex - cx) * f) as i32, (cy + (ey - cy) * f) as i32, 1, 1, self.t.dim.alpha(0.25));
-            }
-        }
-        // legend
-        let lf = self.font(10.0, FW_NORMAL);
-        let lx = d + self.t.s(16.0);
-        let mut ly = self.y + self.t.s(2.0);
-        let sw = self.t.s(8.0);
-        for (i, (label, v, col)) in slices.iter().enumerate() {
-            let (_, th) = self.c.measure_text(label, lf);
-            self.c.fill_round_rect(lx, ly + (th - sw) / 2, sw, sw, 2.0, *col);
-            let pct = (*v as f64 / total as f64 * 100.0).round() as i32;
-            let value = format!("{} ({pct}%)", format_bytes(*v));
-            let (vw, _) = self.c.measure_text(&value, lf);
-            let colour = if self.hover == Some(i) { self.t.text } else { self.t.dim };
-            self.clipped(label, lx + sw + self.t.s(6.0), ly, self.w - lx - sw - self.t.s(6.0) - vw - self.t.s(6.0), lf, colour);
-            self.c.draw_text(&value, self.w - vw, ly, lf, self.t.text);
-            ly += th + self.t.s(4.0);
-        }
-        self.y = (self.y + d + self.t.s(6.0)).max(ly + self.t.s(2.0));
-        self.pie = Some(geom);
+        self.y += h + self.s(4.0);
     }
 
     /// Process list; always takes the room of `n` rows so the popup height stays stable. Local
     /// lists get the executable's icon in front of the name; a click pins the row and turns the
     /// icon into a kill button (remote machines only send names).
     fn processes(&mut self, list: &[crate::metrics::processes::ProcInfo], mode: ProcMode, n: usize, local: bool) {
-        let text_h = self.c.measure_text("X", self.font(11.0, FW_NORMAL)).1;
-        let icon = if local { self.t.s(16.0) } else { 0 };
-        // at 100% scaling the text is barely taller than an icon, so keep some air between icons
-        let gap = self.t.s(3.0).max(icon + self.t.s(7.0) - text_h);
+        let text_h = self.c.measure_text("X", self.font(11.5, FW_NORMAL)).1;
+        let icon = if local { self.s(16.0) } else { 0 };
+        let gap = self.s(5.0).max(icon + self.s(9.0) - text_h);
         let row_h = text_h + gap;
-        let inset = self.t.s(2.0);
+        let inset = self.s(1.0);
         if !local {
             self.locks.clear();
         }
         // while the mouse is over the list its rows stay where they are (values still update)
         let list_top = self.y - gap / 2;
-        let over_list = local && self.mouse.map_or(false, |(mx, my)| mx >= 0 && mx < self.w && my >= list_top && my < list_top + row_h * n as i32);
+        let over_list = local && self.over(self.x, list_top, self.w, row_h * n as i32);
         let shown: Vec<crate::metrics::processes::ProcInfo> = if over_list {
             let mut shown = self.frozen.clone().unwrap_or_else(|| list.to_vec());
             for p in shown.iter_mut() {
@@ -1135,8 +1262,8 @@ impl Ui<'_> {
                 ProcMode::Gpu => t("popup.nothing_gpu"),
                 _ => t("popup.collecting"),
             };
-            self.c.draw_text(&text, 0, self.y, f, self.t.dim);
-            self.y += row_h * n as i32 - (gap - self.t.s(3.0));
+            self.clipped(&text, self.x, self.y, self.w, f, self.p.dim);
+            self.y += row_h * n as i32 - (gap - self.s(3.0));
             return;
         }
         let mut rest = list.iter().filter(|p| !pinned.contains(&p.pid));
@@ -1159,39 +1286,48 @@ impl Ui<'_> {
                 },
             };
             let top = self.y - gap / 2;
+            if row > 0 {
+                // dotted separator between rows
+                let step = self.s(4.0);
+                let mut dx = self.x + icon + inset * 2 + self.s(4.0);
+                while dx < self.x + self.w {
+                    self.c.fill_rect(dx, top, self.s(1.0), self.s(1.0), self.p.faint.alpha(0.6));
+                    dx += step;
+                }
+            }
             let locked = lock.is_some();
-            let hovered = local && self.mouse.map_or(false, |(mx, my)| mx >= 0 && mx < self.w && my >= top && my < top + row_h);
+            let hovered = local && self.over(self.x, top, self.w, row_h);
             if locked || hovered {
-                let bg = self.t.text.alpha(if locked { 0.10 } else { 0.05 });
-                self.c.fill_round_rect(0, top, self.w, row_h, self.t.s(3.0) as f32, bg);
+                let bg = self.p.ink.alpha(if locked { 0.10 } else { 0.05 });
+                self.c.fill_round_rect(self.x - self.s(3.0), top, self.w + self.s(6.0), row_h, self.s(4.0) as f32, bg);
             }
             if icon > 0 {
                 let iy = self.y + (text_h - icon) / 2;
                 let box_w = inset * 2 + icon;
                 if locked && self.icons.can_kill(p.pid) {
                     // kill button in place of the icon
-                    let over = self.mouse.map_or(false, |(mx, my)| mx >= 0 && mx < box_w && my >= iy && my < iy + icon);
-                    let col = if over { Color::rgb(0xE5, 0x48, 0x48) } else { self.t.text.alpha(0.75) };
-                    let (cx, cy) = ((inset + icon / 2) as f32, (iy + icon / 2) as f32);
+                    let over = self.over(self.x, iy, box_w, icon);
+                    let col = if over { Color::rgb(0xE5, 0x48, 0x48) } else { self.p.ink.alpha(0.75) };
+                    let (cx, cy) = ((self.x + inset + icon / 2) as f32, (iy + icon / 2) as f32);
                     let r = icon as f32 * 0.24;
                     let lw = (self.t.scale * 1.5).max(1.0);
                     self.c.draw_line(cx - r, cy - r, cx + r, cy + r, lw, col);
                     self.c.draw_line(cx - r, cy + r, cx + r, cy - r, lw, col);
                     let f = self.font(9.5, FW_NORMAL);
-                    self.tips.push(Tip { x: 0, y: iy, w: box_w, h: icon, font: f, text: t("popup.kill_process") });
-                    self.hits.push(Hit { x: 0, y: iy, w: box_w, h: icon, action: Action::KillProc(p.pid) });
+                    self.tips.push(Tip { x: self.x, y: iy, w: box_w, h: icon, font: f, text: t("popup.kill_process") });
+                    self.hits.push(Hit { x: self.x, y: iy, w: box_w, h: icon, action: Action::KillProc(p.pid) });
                 } else if let Some(img) = self.icons.get(p.pid, icon) {
                     let (w, h, px) = (img.w, img.h, img.px.clone());
-                    self.c.draw_image(&px, w, h, inset, iy, icon, icon);
+                    self.c.draw_image(&px, w, h, self.x + inset, iy, icon, icon);
                 } else {
-                    // no icon (system processes): a faint square with the first letter keeps the column
-                    self.c.fill_round_rect(inset, iy, icon, icon, self.t.s(3.0) as f32, self.t.dim.alpha(0.18));
+                    // no icon (system processes): a small key cap with the first letter keeps the column
+                    self.c.fill_round_rect(self.x + inset, iy, icon, icon, self.s(4.0) as f32, self.p.dim.alpha(0.35));
                     let letter: String = p.name.chars().next().map(|ch| ch.to_uppercase().collect()).unwrap_or_default();
-                    let lf = self.font(8.5, FW_SEMIBOLD);
+                    let lf = self.font(8.5, FW_BOLD);
                     let (lw, lh) = self.c.measure_text(&letter, lf);
-                    self.c.draw_text(&letter, inset + (icon - lw) / 2, iy + (icon - lh) / 2, lf, self.t.dim);
+                    self.c.draw_text(&letter, self.x + inset + (icon - lw) / 2, iy + (icon - lh) / 2, lf, self.p.body);
                 }
-                self.indent = box_w + self.t.s(4.0);
+                self.indent = box_w + self.s(7.0);
             }
             let value = match mode {
                 ProcMode::Cpu => crate::util::format_pct1(p.cpu),
@@ -1208,11 +1344,11 @@ impl Ui<'_> {
             self.y = top + gap / 2 + row_h;
             self.indent = 0;
             if local {
-                self.hits.push(Hit { x: 0, y: top, w: self.w, h: row_h, action: Action::LockProc(row, p) });
+                self.hits.push(Hit { x: self.x, y: top, w: self.w, h: row_h, action: Action::LockProc(row, p) });
             }
         }
         // the extra air between icon rows is not wanted below the last one
-        self.y -= gap - self.t.s(3.0);
+        self.y -= gap - self.s(3.0);
     }
 }
 
@@ -1222,15 +1358,6 @@ enum ProcMode {
     Mem,
     Io,
     Gpu,
-}
-
-fn lighten(c: Color) -> Color {
-    Color::rgba(
-        c.r as u16 as u8 + ((255 - c.r as u16) * 3 / 10) as u8,
-        c.g as u16 as u8 + ((255 - c.g as u16) * 3 / 10) as u8,
-        c.b as u16 as u8 + ((255 - c.b as u16) * 3 / 10) as u8,
-        c.a,
-    )
 }
 
 /// "1 Gbit/s", "2.5 Gbit/s", "100 Mbit/s"
@@ -1251,29 +1378,36 @@ fn link_speed(bps: u64) -> String {
 
 use crate::widgets::temp_color;
 
-/// "Last 24 hours" from the minute history: the highest value per 5 minutes (0 where nothing was
-/// recorded, the PC was off) and the peak of the day with its time. Nothing before the first minutes.
-fn day_chart(ui: &mut Ui, m: &MetricsData, value: impl Fn(&crate::history::Minute) -> Option<f32>, show: fn(f32) -> String) {
-    let now = crate::update::now_secs();
-    // one point per pixel or fewer: the chart drops the oldest points when there are more
-    let n = (ui.w - ui.t.s(4.0)).max(24) as usize;
-    let b = crate::history::buckets(&m.history, now, n, &value);
-    ui.chart(&b, 70.0, ui.t.accent);
-    if let Some((v, at)) = crate::history::peak(&m.history, now, &value) {
-        ui.row(&t("popup.peak"), &format!("{} \u{00B7} {}", show(v), crate::aiwatch::when(at)));
+/// Columns of the screen chart: one value per column, so the 24-hour view gets as many buckets.
+fn chart_columns(ui: &Ui) -> usize {
+    let w = ui.s(LEFT_DIP) - ui.s(6.0) - ui.s(104.0) - ui.s(10.0);
+    (w / ui.s(4.0)).max(12) as usize
+}
+
+/// The last 24 hours from the minute history: the highest value per bucket (0 where nothing
+/// was recorded, the PC was off).
+fn day_values(ui: &Ui, m: &MetricsData, value: impl Fn(&crate::history::Minute) -> Option<f32>) -> Vec<f32> {
+    crate::history::buckets(&m.history, crate::update::now_secs(), chart_columns(ui), value)
+}
+
+/// "Peak  87% · 14:20" under the keys in the 24-hour view.
+fn day_peak(ui: &mut Ui, m: &MetricsData, label: &str, value: impl Fn(&crate::history::Minute) -> Option<f32>, show: impl Fn(f32) -> String) {
+    if let Some((v, at)) = crate::history::peak(&m.history, crate::update::now_secs(), value) {
+        ui.row(label, &format!("{} \u{00B7} {}", show(v), crate::aiwatch::when(at)));
     }
 }
 
-/// The same for two rates sharing a scale (download / upload, read / write).
-fn day_chart2(ui: &mut Ui, m: &MetricsData, a: fn(&crate::history::Minute) -> f32, b: fn(&crate::history::Minute) -> f32, colors: (Color, Color), labels: (&str, &str), floor: f32) {
-    let now = crate::update::now_secs();
-    let n = (ui.w - ui.t.s(4.0)).max(24) as usize;
-    let (va, vb) = (crate::history::buckets(&m.history, now, n, |x| Some(a(x))), crate::history::buckets(&m.history, now, n, |x| Some(b(x))));
-    ui.chart2(&va, &vb, 70.0, colors.0, colors.1, floor);
-    for (f, label) in [(a, labels.0), (b, labels.1)] {
-        if let Some((v, at)) = crate::history::peak(&m.history, now, |x| Some(f(x))) {
-            ui.row(&t(label), &format!("{} \u{00B7} {}", format_bytes_rate(v as f64), crate::aiwatch::when(at)));
-        }
+/// Two rates on one scale: each divided by the larger maximum (at least `floor`).
+fn scale_pair(a: &[f32], b: &[f32], floor: f32) -> (Vec<f32>, Vec<f32>, f32) {
+    let max = a.iter().chain(b.iter()).cloned().fold(floor, f32::max);
+    (a.iter().map(|v| v / max).collect(), b.iter().map(|v| v / max).collect(), max)
+}
+
+/// "24 KB/s" -> ("24", "KB/s"): the number for the dot glyphs, the unit for the line under it.
+fn split_unit(s: &str) -> (String, String) {
+    match s.split_once(' ') {
+        Some((n, u)) => (n.to_string(), u.to_string()),
+        None => (s.to_string(), String::new()),
     }
 }
 
@@ -1301,52 +1435,63 @@ fn with_clock(value: String, mhz: Option<u32>) -> String {
 }
 
 fn draw_cpu(ui: &mut Ui, m: &MetricsData) {
-    // the load large in the title; temperature only where the machine reports one
-    let load_c = ui.t.usage(m.cpu_total, ui.t.text);
-    ui.title_v(&t("popup.cpu"), &m.cpu_name, &pct(m.cpu_total), load_c);
-    if ui.tabs(m.history.len() >= 2) {
-        day_chart(ui, m, |x| Some(x.cpu), pct);
-    } else {
-        let hist: Vec<f32> = m.cpu_history.iter().cloned().collect();
-        ui.chart(&hist, 70.0, ui.t.accent);
-    }
-    ui.row2((&t("popup.system"), &pct(m.cpu_system)), (&t("popup.user"), &pct(m.cpu_user)));
-    if let Some(tc) = m.cpu_temp {
-        ui.row_colored(&t("popup.temperature"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc));
-    }
-    if m.cpu_sockets > 1 {
-        ui.row(&t("popup.sockets"), &m.cpu_sockets.to_string());
-    }
+    let clock = m.cpu_clock(None).map(clock_text).unwrap_or_default();
+    let meta = if clock.is_empty() { m.cpu_name.clone() } else { format!("{} \u{00B7} {clock}", m.cpu_name) };
+    ui.header(&t("popup.cpu"), &meta);
+    let history = m.history.len() >= 2;
+    let day = ui.day && history;
+    let series: Vec<f32> = if day { day_values(ui, m, |x| Some(x.cpu)) } else { m.cpu_history.iter().cloned().collect() };
+    let ink = ui.p.ink;
+    ui.split(
+        |ui| {
+            let sub = if day { t("popup.last_24h") } else { String::new() };
+            ui.screen(&t("popup.load"), &pct(m.cpu_total), &[sub], Chart::One(&series));
+            if ui.keys(history, &[]) {
+                day_peak(ui, m, &t("popup.peak"), |x| Some(x.cpu), pct);
+            }
+        },
+        |ui| {
+            let mut items = vec![(t("popup.system"), pct(m.cpu_system), ink), (t("popup.user"), pct(m.cpu_user), ink)];
+            if m.cpu_hybrid() {
+                // load and current clock per core class
+                let (pn, en, pl, el) = m.cpu_pe();
+                let top = m.cpu_classes.iter().cloned().max().unwrap_or(0);
+                let low = m.cpu_classes.iter().cloned().min().unwrap_or(0);
+                items.push((tf("popup.p_cores", &[("n", &pn.to_string())]), with_clock(pct(pl), m.cpu_clock(Some(top))), ink));
+                items.push((tf("popup.e_cores", &[("n", &en.to_string())]), with_clock(pct(el), m.cpu_clock(Some(low))), ink));
+            }
+            if let Some(tc) = m.cpu_temp {
+                items.push((t("popup.temperature"), format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc)));
+            }
+            if m.cpu_sockets > 1 {
+                items.push((t("popup.sockets"), m.cpu_sockets.to_string(), ink));
+            }
+            ui.read(&items);
+            ui.hair();
+            ui.processes(&m.top_cpu, ProcMode::Cpu, m.top_n, true);
+        },
+    );
     let sockets = if m.cpu_sockets > 1 { tf("popup.sockets_suffix", &[("n", &m.cpu_sockets.to_string())]) } else { String::new() };
-    if m.cpu_hybrid() {
-        // load and current clock per core class
-        let (pn, en, pl, el) = m.cpu_pe();
-        let top = m.cpu_classes.iter().cloned().max().unwrap_or(0);
-        let low = m.cpu_classes.iter().cloned().min().unwrap_or(0);
-        ui.row(&tf("popup.p_cores", &[("n", &pn.to_string())]), &with_clock(pct(pl), m.cpu_clock(Some(top))));
-        ui.row(&tf("popup.e_cores", &[("n", &en.to_string())]), &with_clock(pct(el), m.cpu_clock(Some(low))));
-        ui.section(&tf("popup.cores_pe", &[("p", &pn.to_string()), ("e", &en.to_string()), ("sockets", &sockets)]));
+    let caption = if m.cpu_hybrid() {
+        let (pn, en, ..) = m.cpu_pe();
+        tf("popup.cores_pe", &[("p", &pn.to_string()), ("e", &en.to_string()), ("sockets", &sockets)])
     } else {
-        if let Some(mhz) = m.cpu_clock(None) {
-            ui.row(&t("popup.clock"), &clock_text(mhz));
-        }
-        ui.section(&tf("popup.cores", &[("n", &m.cpu_cores.len().to_string()), ("sockets", &sockets)]));
-    }
+        tf("popup.cores", &[("n", &m.cpu_cores.len().to_string()), ("sockets", &sockets)])
+    };
+    ui.caption(&caption, "");
     let breaks = m.cpu_breaks();
     ui.cores(&m.cpu_cores, &m.cpu_classes, &breaks, &m.cpu_smt, &m.cpu_ids);
-    ui.section(&t("popup.top_processes"));
-    ui.processes(&m.top_cpu, ProcMode::Cpu, m.top_n, true);
     // unexpected restarts in the last 30 days, when there were any; a click opens Reliability Monitor
     if let Some(list) = m.stability.as_ref().filter(|l| !l.is_empty()) {
         ui.section(&t("stability.section"));
         let start = ui.y;
         let blue = list.iter().filter(|s| s.stop != 0).count();
         let count = if blue > 0 { tf("stability.restarts_value", &[("n", &list.len().to_string()), ("b", &blue.to_string())]) } else { list.len().to_string() };
-        ui.row(&t("stability.restarts"), &count);
         let last = list[0];
         let what = if last.stop != 0 { format!("0x{:X}", last.stop) } else { t("stability.no_stop_short") };
-        ui.row(&t("stability.last"), &format!("{} \u{00B7} {what}", crate::aiwatch::when(last.at)));
-        let dim = ui.t.dim;
+        let when = format!("{} \u{00B7} {what}", crate::aiwatch::when(last.at));
+        ui.split(|ui| ui.row(&t("stability.restarts"), &count), |ui| ui.row(&t("stability.last"), &when));
+        let dim = ui.p.dim;
         ui.info_row(&[(t("stability.open"), None)], "", dim);
         ui.clickable(start, Action::Reliability);
     }
@@ -1367,16 +1512,33 @@ fn draw_mem(ui: &mut Ui, m: &MetricsData) {
     if let Some(n) = m.mem_channels {
         line.push_str(&format!(" · {}", tf("popup.channels", &[("n", &n.to_string())])));
     }
-    let use_c = ui.t.usage(m.mem.pct, ui.t.text);
-    ui.title_v(&t("popup.memory"), &line, &pct(m.mem.pct), use_c);
-    if ui.tabs(m.history.len() >= 2) {
-        day_chart(ui, m, |x| Some(x.mem), pct);
-    } else {
-        let hist: Vec<f32> = m.mem_history.iter().cloned().collect();
-        ui.chart(&hist, 70.0, ui.t.accent);
-    }
-    ui.row2((&t("popup.used"), &format_bytes(m.mem.used)), (&t("popup.free"), &format_bytes(m.mem.total.saturating_sub(m.mem.used))));
-    ui.row(&t("popup.committed"), &format!("{} / {}", format_bytes(m.mem.commit_used), format_bytes(m.mem.commit_total)));
+    ui.header(&t("popup.memory"), &line);
+    let history = m.history.len() >= 2;
+    let day = ui.day && history;
+    let series: Vec<f32> = if day { day_values(ui, m, |x| Some(x.mem)) } else { m.mem_history.iter().cloned().collect() };
+    let ink = ui.p.ink;
+    ui.split(
+        |ui| {
+            let sub = if day { t("popup.last_24h") } else { format!("{} / {}", format_bytes(m.mem.used), format_bytes(m.mem.total)) };
+            ui.screen(&t("popup.used"), &pct(m.mem.pct), &[sub], Chart::One(&series));
+            if ui.keys(history, &[]) {
+                day_peak(ui, m, &t("popup.peak"), |x| Some(x.mem), pct);
+            }
+        },
+        |ui| {
+            let mut items = vec![
+                (t("popup.used"), format_bytes(m.mem.used), ink),
+                (t("popup.free"), format_bytes(m.mem.total.saturating_sub(m.mem.used)), ink),
+                (t("popup.committed"), format!("{} / {}", format_bytes(m.mem.commit_used), format_bytes(m.mem.commit_total)), ink),
+            ];
+            if m.mem_processes > 0 {
+                items.push((t("popup.file_cache"), format_bytes(m.mem_cache), ink));
+            }
+            ui.read(&items);
+            ui.hair();
+            ui.processes(&m.top_mem, ProcMode::Mem, m.top_n, true);
+        },
+    );
     if m.mem_processes > 0 {
         // where the physical memory goes: process private sets, kernel pools, the rest of "used"
         // (driver-locked pages such as VM memory, shared/mapped pages, hardware reserved) and
@@ -1385,18 +1547,21 @@ fn draw_mem(ui: &mut Ui, m: &MetricsData) {
         let other = m.mem.used.saturating_sub(m.mem_processes).saturating_sub(kernel);
         let available = m.mem.total.saturating_sub(m.mem.used);
         ui.section(&t("popup.where_it_goes"));
-        ui.pie(&[
-            (t("popup.processes_private"), m.mem_processes, ui.t.accent),
-            (t("popup.kernel_pools"), kernel, Color::rgb(0xAF, 0x52, 0xDE)),
-            (t("popup.other_memory"), other, Color::rgb(0xFF, 0x95, 0x00)),
-            (t("popup.available_memory"), available, ui.t.dim.alpha(0.45)),
-        ]);
-        ui.row(&t("popup.file_cache"), &format_bytes(m.mem_cache));
+        let (cell, mid, cream) = (ui.p.cell, ui.p.cell.mix(crate::canvas::WHITE, 0.35), ui.p.cream);
+        ui.stack(
+            &[
+                (t("popup.processes_private"), m.mem_processes, cell, true),
+                (t("popup.kernel_pools"), kernel, mid, true),
+                (t("popup.other_memory"), other, cream, false),
+                (t("popup.available_memory"), available, cell, false),
+            ],
+            m.mem_processes + kernel + other + available,
+        );
     }
     if !m.mem_modules.is_empty() {
         // installed modules from SMBIOS: slot, size, type and speed, then maker and part number
         ui.section(&t("popup.memory_modules"));
-        for md in &m.mem_modules {
+        ui.halves(&m.mem_modules, |ui, md| {
             let slot = if md.slot.trim().is_empty() { md.bank.trim().to_string() } else { md.slot.trim().to_string() };
             let mut desc = vec![format_bytes(md.size)];
             if !md.mem_type.is_empty() {
@@ -1406,167 +1571,193 @@ fn draw_mem(ui: &mut Ui, m: &MetricsData) {
             if speed > 0 {
                 desc.push(format!("{speed} MT/s"));
             }
-            ui.row(&slot, &desc.join(" \u{00B7} "));
             let maker: Vec<&str> = [md.manufacturer.trim(), md.part.trim()].into_iter().filter(|s| !smbios_placeholder(s)).collect();
-            if !maker.is_empty() {
-                let dim = ui.t.dim;
-                ui.info_row(&[(maker.join(" "), None)], "", dim);
-            }
-        }
+            let ink = ui.p.ink;
+            ui.meter_row(&slot, &maker.join(" "), None, &desc.join(" \u{00B7} "), ink);
+        });
     }
-    ui.section(&t("popup.top_processes"));
-    ui.processes(&m.top_mem, ProcMode::Mem, m.top_n, true);
 }
 
 fn draw_gpu(ui: &mut Ui, m: &MetricsData) {
-    match m.gpu {
-        Some(v) => {
-            let c = ui.t.usage(v, ui.t.text);
-            ui.title_v(&t("popup.gpu"), &m.gpu_name, &pct(v), c);
-        }
-        None => ui.title_v(&t("popup.gpu"), &m.gpu_name, &t("popup.na"), ui.t.dim),
-    }
-    if ui.tabs(m.history.len() >= 2 && m.gpu.is_some()) {
-        day_chart(ui, m, |x| x.gpu, pct);
-    } else {
-        let hist: Vec<f32> = m.gpu_history.iter().cloned().collect();
-        ui.chart(&hist, 70.0, ui.t.accent);
-    }
-    // what the display driver reports; nothing invented when it does not, and no row then
-    if let Some(tc) = m.gpu_temp {
-        ui.row_colored(&t("popup.temperature"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc));
-    }
-    if let Some(rpm) = m.gpu_fan_rpm {
-        ui.row(&t("popup.fan"), &format!("{rpm} RPM"));
-    }
+    let meta = if m.gpu_adapters.len() > 1 { format!("{} \u{00B7} {}", m.gpu_name, m.gpu_adapters.len()) } else { m.gpu_name.clone() };
+    ui.header(&t("popup.gpu"), &meta);
+    let history = m.history.len() >= 2 && m.gpu.is_some();
+    let day = ui.day && history;
+    let series: Vec<f32> = if day { day_values(ui, m, |x| x.gpu) } else { m.gpu_history.iter().cloned().collect() };
+    let ink = ui.p.ink;
+    ui.split(
+        |ui| {
+            let big = m.gpu.map(pct).unwrap_or_else(|| "-".into());
+            let sub = if day { t("popup.last_24h") } else if m.vram_total > 0 { format_bytes(m.vram_total) } else { String::new() };
+            ui.screen(&t("popup.load"), &big, &[sub], Chart::One(&series));
+            if ui.keys(history, &[]) {
+                day_peak(ui, m, &t("popup.peak"), |x| x.gpu, pct);
+            }
+        },
+        |ui| {
+            // what the display driver reports; nothing invented when it does not, and no item then
+            let mut items = Vec::new();
+            if let Some(tc) = m.gpu_temp {
+                items.push((t("popup.temperature"), format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc)));
+            }
+            if let Some(rpm) = m.gpu_fan_rpm {
+                items.push((t("popup.fan"), format!("{rpm} RPM"), ink));
+            }
+            if let Some(a) = &m.gpu_primary {
+                let vendor = a.vendor();
+                let ids = format!("{:04X}:{:04X}", a.vendor_id, a.device_id);
+                items.push((t("popup.vendor_device"), if vendor.is_empty() { ids } else { format!("{vendor} {ids}") }, ink));
+                if !a.driver.is_empty() {
+                    items.push((t("popup.driver"), a.driver.clone(), ink));
+                }
+            }
+            if m.vram_total > 0 {
+                items.push((t("popup.dedicated"), format_bytes(m.vram_total), ink));
+            }
+            if !items.is_empty() {
+                ui.read(&items);
+                ui.hair();
+            }
+            if m.gpu.is_some() {
+                // the programs using it: load of their busiest engine type, and video memory
+                ui.processes(&m.top_gpu, ProcMode::Gpu, m.top_n, true);
+            }
+        },
+    );
     if m.vram_budget > 0 {
         let frac = m.vram_used as f32 / m.vram_budget as f32;
         ui.section(&t("popup.video_memory"));
         let used = if m.vram_shared { t("popup.used_shared") } else { t("popup.used") };
-        ui.bar_row(&used, frac, &format_bytes(m.vram_used), ui.t.accent);
-        ui.row(&t("popup.budget"), &format_bytes(m.vram_budget));
-    }
-    if m.vram_total > 0 {
-        ui.row(&t("popup.dedicated"), &format_bytes(m.vram_total));
-    }
-    if let Some(a) = &m.gpu_primary {
-        ui.section(&t("popup.adapter"));
-        let vendor = a.vendor();
-        let ids = format!("{:04X}:{:04X}", a.vendor_id, a.device_id);
-        ui.row(&t("popup.vendor_device"), &if vendor.is_empty() { ids } else { format!("{vendor} {ids}") });
-        if !a.driver.is_empty() {
-            ui.row(&t("popup.driver"), &a.driver);
-        }
-    }
-    if m.gpu.is_some() {
-        // the programs using it: load of their busiest engine type, and video memory
-        ui.section(&t("popup.top_processes"));
-        ui.processes(&m.top_gpu, ProcMode::Gpu, m.top_n, true);
+        let sub = format!("{} / {}", format_bytes(m.vram_used), format_bytes(m.vram_budget));
+        ui.meter_row(&used, &sub, Some(frac), &pct(frac), ink);
     }
     if m.gpu_adapters.len() > 1 {
         ui.section(&t("popup.all_adapters"));
-        for a in &m.gpu_adapters {
-            ui.row(&a.name, &if a.dedicated > 0 { format_bytes(a.dedicated) } else { t("popup.shared") });
-        }
+        ui.halves(&m.gpu_adapters, |ui, a| {
+            let v = if a.dedicated > 0 { format_bytes(a.dedicated) } else { t("popup.shared") };
+            ui.row(&a.name, &v);
+        });
     }
 }
 
 fn draw_net(ui: &mut Ui, m: &MetricsData) {
-    let line = if m.net_ip.is_empty() { m.net_iface.clone() } else { format!("{} · {}", m.net_iface, m.net_ip) };
-    // link speed of the interface in the title, on the right
+    // link speed of the interface after its name and address
     let speed = m.net_ifaces.iter().find(|i| i.alias == m.net_iface).map(|i| i.speed).filter(|s| *s > 0).map(link_speed).unwrap_or_default();
-    ui.title_r(&t("popup.network"), &line, &speed);
-    // the Download / Upload rows switch their series in the chart on and off
-    let (show_rx, show_tx) = (ui.t.net_rx, ui.t.net_tx);
-    let rx: Vec<f32> = if show_rx { m.net_history.iter().map(|v| v.0).collect() } else { Vec::new() };
-    let tx: Vec<f32> = if show_tx { m.net_history.iter().map(|v| v.1).collect() } else { Vec::new() };
-    // download in the accent colour, upload in the neutral grey
-    let (down_c, up_c) = (ui.t.accent, ui.t.second());
-    let (down, up) = (t("popup.download"), t("popup.upload"));
-    if ui.tabs(m.history.len() >= 2) {
-        day_chart2(ui, m, |x| x.rx, |x| x.tx, (down_c, up_c), ("popup.peak_down", "popup.peak_up"), 10.0 * 1024.0);
-    } else {
-        let max = ui.chart2(&rx, &tx, 70.0, down_c, up_c, 10.0 * 1024.0);
-        ui.legend(&[(&down, ui.on_off(down_c, show_rx)), (&up, ui.on_off(up_c, show_tx)), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
-    }
-    let start = ui.y;
-    ui.row_lv(&down, &format_bytes_rate(m.net_rx), ui.on_off(ui.t.dim, show_rx), ui.on_off(down_c, show_rx));
-    ui.clickable(start, Action::ToggleNetSeries(true));
-    let start = ui.y;
-    ui.row_lv(&up, &format_bytes_rate(m.net_tx), ui.on_off(ui.t.dim, show_tx), ui.on_off(up_c, show_tx));
-    ui.clickable(start, Action::ToggleNetSeries(false));
-    if !m.net_ping_host.is_empty() {
-        // ICMP probe to the configured host while the popup is open
-        let ms = |v: Option<f32>| v.map(|v| format!("{} ms", crate::util::format_decimal(v as f64, 1))).unwrap_or_else(|| t("popup.na"));
-        ui.section(&tf("popup.ping", &[("host", &m.net_ping_host)]));
-        ui.row(&t("popup.latency"), &ms(m.net_latency));
-        ui.row(&t("popup.jitter"), &ms(m.net_jitter));
-    }
-    // the internet connection as Windows sees it, and the outages of today and the last week
-    {
-        use crate::metrics::online::{day_start, State};
-        let now = crate::update::now_secs();
-        ui.section(&t("online.section"));
-        let (state, color) = match m.net_state {
-            State::Online => (t("online.online"), ui.t.text),
-            State::NoInternet => (t("online.no_internet"), Color::rgb(0xFF, 0x95, 0x00)),
-            State::NoNetwork => (t("online.no_network"), Color::rgb(0xFF, 0x3B, 0x30)),
-            State::Unknown => (t("popup.na"), ui.t.dim),
-        };
-        ui.row_colored(&t("online.state"), &state, color);
-        let summary = |since: u64| {
-            let list: Vec<_> = m.outages.iter().filter(|o| o.end == 0 || o.end >= since).collect();
-            if list.is_empty() {
-                return t("online.none");
-            }
-            let secs: u64 = list.iter().map(|o| o.secs(now).min(now.saturating_sub(since))).sum();
-            tf("online.count", &[("n", &list.len().to_string()), ("time", &outage_time(secs))])
-        };
-        ui.row(&t("online.today"), &summary(day_start(now)));
-        ui.row(&t("online.week"), &summary(now.saturating_sub(7 * 86_400)));
-        if let Some(last) = m.outages.last() {
-            let end = if last.end == 0 { t("online.ongoing") } else { crate::aiwatch::when(last.end).rsplit(' ').next().unwrap_or_default().to_string() };
-            ui.row(&t("online.last"), &format!("{}\u{2013}{end} ({})", crate::aiwatch::when(last.start), outage_time(last.secs(now))));
+    let mut meta = m.net_iface.clone();
+    for part in [&m.net_ip, &speed] {
+        if !part.is_empty() {
+            meta.push_str(&format!(" \u{00B7} {part}"));
         }
     }
-    ui.section(&t("popup.since_start"));
-    ui.row(&t("popup.received"), &format_bytes(m.net_total_rx));
-    ui.row(&t("popup.sent"), &format_bytes(m.net_total_tx));
+    ui.header(&t("popup.network"), &meta);
+    // the legend entries switch their series in the chart on and off
+    let (show_rx, show_tx) = (ui.t.net_rx, ui.t.net_tx);
+    let history = m.history.len() >= 2;
+    let day = ui.day && history;
+    let (rx, tx): (Vec<f32>, Vec<f32>) = if day {
+        (day_values(ui, m, |x| Some(x.rx)), day_values(ui, m, |x| Some(x.tx)))
+    } else {
+        (m.net_history.iter().map(|v| v.0).collect(), m.net_history.iter().map(|v| v.1).collect())
+    };
+    let (rx, tx) = (if show_rx { rx } else { Vec::new() }, if show_tx { tx } else { Vec::new() });
+    let (rx, tx, max) = scale_pair(&rx, &tx, 10.0 * 1024.0);
+    let (down, up) = (t("popup.download"), t("popup.upload"));
+    let (cell, cream, ink) = (ui.p.cell, ui.p.cream, ui.p.ink);
+    ui.split(
+        |ui| {
+            let (num, unit) = split_unit(&format_bytes_rate(m.net_rx));
+            let second = if day { t("popup.last_24h") } else { format!("{up} {}", format_bytes_rate(m.net_tx)) };
+            let scale = tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]);
+            ui.screen(&down, &num, &[unit, second], Chart::Pair(&rx, &tx, scale));
+            let legend = [(down.clone(), cell, show_rx, Some(Action::ToggleNetSeries(true))), (up.clone(), cream, show_tx, Some(Action::ToggleNetSeries(false)))];
+            if ui.keys(history, &legend) {
+                for (key, f) in [("popup.peak_down", (|x: &crate::history::Minute| Some(x.rx)) as fn(&crate::history::Minute) -> Option<f32>), ("popup.peak_up", |x| Some(x.tx))] {
+                    day_peak(ui, m, &t(key), f, |v| format_bytes_rate(v as f64));
+                }
+            }
+        },
+        |ui| {
+            // the internet connection as Windows sees it, and the outages of today and the last week
+            use crate::metrics::online::{day_start, State};
+            let now = crate::update::now_secs();
+            let (state, color, on) = match m.net_state {
+                State::Online => (t("online.online"), ink, true),
+                State::NoInternet => (t("online.no_internet"), Color::rgb(0xFF, 0x95, 0x00), false),
+                State::NoNetwork => (t("online.no_network"), Color::rgb(0xFF, 0x3B, 0x30), false),
+                State::Unknown => (t("popup.na"), ui.p.dim, false),
+            };
+            let summary = |since: u64| {
+                let list: Vec<_> = m.outages.iter().filter(|o| o.end == 0 || o.end >= since).collect();
+                if list.is_empty() {
+                    return t("online.none");
+                }
+                let secs: u64 = list.iter().map(|o| o.secs(now).min(now.saturating_sub(since))).sum();
+                tf("online.count", &[("n", &list.len().to_string()), ("time", &outage_time(secs))])
+            };
+            // state row with its LED
+            let r = ui.s(3.0) as f32;
+            let (_, lh) = ui.c.measure_text("X", ui.font(11.0, FW_NORMAL));
+            let p = ui.p;
+            analog::led(ui.c, (ui.x + ui.w) as f32 - r - 1.0, ui.y as f32 + lh as f32 / 2.0, r, on, &p);
+            ui.w -= ui.s(14.0);
+            ui.row_colored(&t("online.state"), &state, color);
+            ui.w += ui.s(14.0);
+            ui.row(&t("online.today"), &summary(day_start(now)));
+            ui.row(&t("online.week"), &summary(now.saturating_sub(7 * 86_400)));
+            if let Some(last) = m.outages.last() {
+                let end = if last.end == 0 { t("online.ongoing") } else { crate::aiwatch::when(last.end).rsplit(' ').next().unwrap_or_default().to_string() };
+                ui.row(&t("online.last"), &format!("{}\u{2013}{end} ({})", crate::aiwatch::when(last.start), outage_time(last.secs(now))));
+            }
+            if !m.net_ping_host.is_empty() {
+                // ICMP probe to the configured host while the popup is open
+                let ms = |v: Option<f32>| v.map(|v| format!("{} ms", crate::util::format_decimal(v as f64, 1))).unwrap_or_else(|| t("popup.na"));
+                ui.row(&tf("popup.ping", &[("host", &m.net_ping_host)]), &ms(m.net_latency));
+                ui.row(&t("popup.jitter"), &ms(m.net_jitter));
+            }
+            ui.hair();
+            ui.caption(&t("popup.since_start"), "");
+            ui.read(&[(t("popup.received"), format_bytes(m.net_total_rx), ink), (t("popup.sent"), format_bytes(m.net_total_tx), ink)]);
+        },
+    );
     if !m.net_ifaces.is_empty() {
         ui.section(&t("popup.interfaces"));
-        for i in &m.net_ifaces {
+        ui.halves(&m.net_ifaces, |ui, i| {
             let start = ui.y;
             // hardware name (the Windows alias when an agent sends none)
             let name = if i.description.is_empty() { i.alias.clone() } else { i.description.clone() };
             let value = if i.up { format!("{} / {}", format_bytes_rate(i.rx_bps), format_bytes_rate(i.tx_bps)) } else { t("popup.disconnected") };
-            let (lc, vc) = (ui.on_off(ui.t.text, i.enabled), ui.on_off(ui.t.text, i.enabled));
-            ui.row_lv(&name, &value, lc, if i.up { vc } else { ui.on_off(ui.t.dim, i.enabled) });
-            // one line each: IPv4 addresses (every one copies on click), MAC (copies), link speed
-            let dc = ui.on_off(ui.t.dim, i.enabled);
-            if !i.up {
-                // a disconnected adapter: its link-local address and MAC say nothing useful
-                ui.clickable(start, Action::ToggleNet(i.alias.clone()));
-                continue;
+            let r = ui.s(3.0) as f32;
+            let (_, lh) = ui.c.measure_text("X", ui.font(11.0, FW_NORMAL));
+            let p = ui.p;
+            analog::led(ui.c, ui.x as f32 + r + 1.0, ui.y as f32 + lh as f32 / 2.0, r, i.up && i.enabled, &p);
+            ui.indent = ui.s(14.0);
+            let (lc, vc) = (ui.on_off(ui.p.ink, i.enabled), ui.on_off(if i.up { ui.p.ink } else { ui.p.dim }, i.enabled));
+            ui.row_lv(&name, &value, lc, vc);
+            let dc = ui.on_off(ui.p.dim, i.enabled);
+            if i.up {
+                // one line each: the Wi-Fi network, IPv4 addresses (every one copies on click),
+                // MAC (copies), link speed
+                if !i.ssid.is_empty() {
+                    ui.info_row(&[(i.ssid.clone(), None)], "", dc);
+                }
+                if !i.ip.is_empty() {
+                    // shown as "10.10.24.30/24", copied without the prefix length
+                    let ips: Vec<(String, Option<String>)> = i.ip.split(", ").map(|a| (a.to_string(), Some(a.split('/').next().unwrap_or(a).to_string()))).collect();
+                    ui.info_row(&ips, ", ", dc);
+                }
+                if !i.mac.is_empty() {
+                    ui.info_row(&[(i.mac.clone(), Some(i.mac.clone()))], "", dc);
+                }
+                if i.speed > 0 {
+                    // Wi-Fi: "150 Mbit/s (802.11n, 2.4 GHz)"
+                    let speed = if i.wifi.is_empty() { link_speed(i.speed) } else { format!("{} ({})", link_speed(i.speed), i.wifi) };
+                    ui.info_row(&[(speed, None)], "", dc);
+                }
             }
-            if !i.ssid.is_empty() {
-                // Wi-Fi: the network joined
-                ui.info_row(&[(i.ssid.clone(), None)], "", dc);
-            }
-            if !i.ip.is_empty() {
-                // shown as "10.10.24.30/24", copied without the prefix length
-                let ips: Vec<(String, Option<String>)> = i.ip.split(", ").map(|a| (a.to_string(), Some(a.split('/').next().unwrap_or(a).to_string()))).collect();
-                ui.info_row(&ips, ", ", dc);
-            }
-            if !i.mac.is_empty() {
-                ui.info_row(&[(i.mac.clone(), Some(i.mac.clone()))], "", dc);
-            }
-            if i.speed > 0 {
-                // Wi-Fi: "150 Mbit/s (802.11n, 2.4 GHz)"
-                let speed = if i.wifi.is_empty() { link_speed(i.speed) } else { format!("{} ({})", link_speed(i.speed), i.wifi) };
-                ui.info_row(&[(speed, None)], "", dc);
-            }
+            ui.indent = 0;
             ui.clickable(start, Action::ToggleNet(i.alias.clone()));
-        }
+            ui.space(6.0);
+        });
     }
 }
 
@@ -1587,23 +1778,54 @@ fn draw_disk(ui: &mut Ui, m: &MetricsData) {
         1 => m.disks[0].model.clone(),
         n => tf("popup.physical_disks_n", &[("n", &n.to_string())]),
     };
-    ui.title(&t("popup.disk"), &line);
-    let r: Vec<f32> = m.disk_history.iter().map(|v| v.0).collect();
-    let w: Vec<f32> = m.disk_history.iter().map(|v| v.1).collect();
-    // read in the accent colour, write in the neutral grey
-    let (read_c, write_c) = (ui.t.accent, ui.t.second());
-    let (read, write) = (t("popup.read"), t("popup.write"));
-    if ui.tabs(m.history.len() >= 2) {
-        day_chart2(ui, m, |x| x.read, |x| x.write, (read_c, write_c), ("popup.peak_read", "popup.peak_write"), 1024.0 * 1024.0);
+    ui.header(&t("popup.disk"), &line);
+    let history = m.history.len() >= 2;
+    let day = ui.day && history;
+    let (r, w): (Vec<f32>, Vec<f32>) = if day {
+        (day_values(ui, m, |x| Some(x.read)), day_values(ui, m, |x| Some(x.write)))
     } else {
-        let max = ui.chart2(&r, &w, 70.0, read_c, write_c, 1024.0 * 1024.0);
-        ui.legend(&[(&read, read_c), (&write, write_c), (&tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]), ui.t.dim.alpha(0.0))]);
-    }
-    ui.row_colored(&read, &format_bytes_rate(m.disk_read), read_c);
-    ui.row_colored(&write, &format_bytes_rate(m.disk_write), write_c);
+        (m.disk_history.iter().map(|v| v.0).collect(), m.disk_history.iter().map(|v| v.1).collect())
+    };
+    let (r, w, max) = scale_pair(&r, &w, 1024.0 * 1024.0);
+    let (read, write) = (t("popup.read"), t("popup.write"));
+    let (cell, cream) = (ui.p.cell, ui.p.cream);
+    ui.split(
+        |ui| {
+            let (num, unit) = split_unit(&format_bytes_rate(m.disk_read));
+            let second = if day { t("popup.last_24h") } else { format!("{write} {}", format_bytes_rate(m.disk_write)) };
+            let scale = tf("popup.scale", &[("rate", &format_bytes_rate(max as f64))]);
+            ui.screen(&read, &num, &[unit, second], Chart::Pair(&r, &w, scale));
+            let legend = [(read.clone(), cell, true, None), (write.clone(), cream, true, None)];
+            if ui.keys(history, &legend) {
+                for (key, f) in [("popup.peak_read", (|x: &crate::history::Minute| Some(x.read)) as fn(&crate::history::Minute) -> Option<f32>), ("popup.peak_write", |x| Some(x.write))] {
+                    day_peak(ui, m, &t(key), f, |v| format_bytes_rate(v as f64));
+                }
+            }
+        },
+        |ui| {
+            ui.caption(&t("popup.drives"), "");
+            for d in &m.drives {
+                let used = d.total.saturating_sub(d.free);
+                let frac = used as f32 / d.total.max(1) as f32;
+                let label = if d.label.is_empty() { d.name.clone() } else { format!("{} {}", d.name, d.label) };
+                // "USB · exFAT", "NTFS", "DVD · UDF"
+                let tags: Vec<&str> = [d.kind, d.fs.as_str()].into_iter().filter(|s| !s.is_empty()).collect();
+                if d.readonly {
+                    // nothing can be freed on read-only media: only the capacity
+                    let ink = ui.p.ink;
+                    ui.meter_row(&label, &tags.join(" \u{00B7} "), None, &tf("popup.total", &[("size", &format_bytes(d.total))]), ink);
+                    continue;
+                }
+                let col = if frac > 0.9 { RED } else if frac > 0.8 { YELLOW } else { ui.p.ink };
+                ui.meter_row(&label, &tags.join(" \u{00B7} "), Some(frac), &format_bytes(d.free), col);
+            }
+            ui.hair();
+            ui.processes(&m.top_io, ProcMode::Io, m.top_n, true);
+        },
+    );
     if !m.disks.is_empty() {
         ui.section(&t("popup.physical_disks"));
-        for d in &m.disks {
+        ui.halves(&m.disks, |ui, d| {
             let mut parts: Vec<String> = Vec::new();
             if !d.bus.is_empty() {
                 parts.push(d.bus.to_string());
@@ -1619,34 +1841,12 @@ fn draw_disk(ui: &mut Ui, m: &MetricsData) {
             if let Some(tc) = d.temp_c {
                 parts.push(format!("{tc:.0} \u{00B0}C"));
             }
-            let desc = parts.join(" \u{00B7} ");
             let start = ui.y;
-            let (lc, vc) = (ui.on_off(ui.t.text, d.enabled), ui.on_off(ui.t.dim, d.enabled));
-            ui.row_lv(&d.model, &desc, lc, vc);
             let rw = format!("{} / {}", format_bytes_rate(d.read_bps), format_bytes_rate(d.write_bps));
-            ui.row_lv(&format!("    {}", t("popup.read_write")), &rw, vc, ui.on_off(ui.t.text, d.enabled));
+            let col = ui.on_off(ui.p.ink, d.enabled);
+            ui.meter_row(&d.model, &parts.join(" \u{00B7} "), None, &rw, col);
             ui.clickable(start, Action::ToggleDisk(d.model.clone()));
-        }
-    }
-    ui.section(&t("popup.top_processes"));
-    ui.processes(&m.top_io, ProcMode::Io, m.top_n, true);
-    ui.section(&t("popup.drives"));
-    for d in &m.drives {
-        let used = d.total.saturating_sub(d.free);
-        let frac = used as f32 / d.total.max(1) as f32;
-        let mut label = if d.label.is_empty() { d.name.clone() } else { format!("{} {}", d.name, d.label) };
-        // "(USB, exFAT)", "(NTFS)", "(DVD, UDF)"
-        let tags: Vec<&str> = [d.kind, d.fs.as_str()].into_iter().filter(|s| !s.is_empty()).collect();
-        if !tags.is_empty() {
-            label.push_str(&format!(" ({})", tags.join(", ")));
-        }
-        if d.readonly {
-            // nothing can be freed on read-only media: only the capacity
-            ui.row(&label, &tf("popup.total", &[("size", &format_bytes(d.total))]));
-            continue;
-        }
-        let col = if frac > 0.9 { RED } else if frac > 0.8 { YELLOW } else { ui.t.accent };
-        ui.bar_row(&label, frac, &format_bytes(d.free), col);
+        });
     }
 }
 
@@ -1654,6 +1854,7 @@ const ACCESSORY_PAGE_SIZE: usize = 4;
 fn accessory_page_count(count: usize) -> usize { count.div_ceil(ACCESSORY_PAGE_SIZE).max(1) }
 
 fn draw_battery(ui: &mut Ui, m: &MetricsData, page: usize) {
+    let ink = ui.p.ink;
     if let Some(b) = m.battery {
         let state = if b.charging {
             t("popup.charging")
@@ -1662,60 +1863,80 @@ fn draw_battery(ui: &mut Ui, m: &MetricsData, page: usize) {
         } else {
             t("popup.discharging")
         };
-        ui.title(&t("popup.battery"), &state);
-        let col = if b.charging || b.on_ac {
-            GREEN
-        } else if b.level < 0.15 {
-            RED
-        } else if b.level < 0.3 {
-            YELLOW
-        } else {
-            ui.t.accent
-        };
-        ui.bar_row(&t("popup.level"), b.level, &pct(b.level), col);
-        if let Some(s) = b.remaining_secs {
-            ui.row(&t("popup.time_remaining"), &format_duration(s));
-        }
-        if let Some(d) = m.battery_detail {
-            ui.section(&t("popup.details"));
-            if d.rate_mw != 0 {
-                ui.row(&t("popup.power"), &format!("{} W", crate::util::format_decimal(d.rate_mw.abs() as f64 / 1000.0, 1)));
-            }
-            if d.max_mwh > 0 {
-                ui.row(&t("popup.capacity"), &format!("{} / {} Wh", crate::util::format_decimal(d.remaining_mwh as f64 / 1000.0, 1), crate::util::format_decimal(d.max_mwh as f64 / 1000.0, 1)));
-            }
-        }
+        ui.header(&t("popup.battery"), &state);
+        ui.split(
+            |ui| {
+                let sub = b.remaining_secs.map(format_duration).unwrap_or_default();
+                ui.screen(&t("popup.level"), &pct(b.level), &[sub], Chart::Level(b.level));
+                ui.keys(false, &[]);
+            },
+            |ui| {
+                let mut items = Vec::new();
+                if let Some(s) = b.remaining_secs {
+                    items.push((t("popup.time_remaining"), format_duration(s), ink));
+                }
+                if let Some(d) = m.battery_detail {
+                    if d.rate_mw != 0 {
+                        items.push((t("popup.power"), format!("{} W", crate::util::format_decimal(d.rate_mw.abs() as f64 / 1000.0, 1)), ink));
+                    }
+                    if d.max_mwh > 0 {
+                        items.push((t("popup.capacity"), format!("{} / {} Wh", crate::util::format_decimal(d.remaining_mwh as f64 / 1000.0, 1), crate::util::format_decimal(d.max_mwh as f64 / 1000.0, 1)), ink));
+                    }
+                }
+                if items.is_empty() {
+                    items.push((t("popup.level"), pct(b.level), ink));
+                }
+                ui.read(&items);
+                ui.hair();
+                draw_accessories(ui, m, page, false);
+            },
+        );
     } else {
-        ui.title(&t("popup.battery"), &t("popup.no_battery"));
+        ui.header(&t("popup.battery"), &t("popup.no_battery"));
+        draw_accessories(ui, m, page, true);
     }
-    ui.section(&t("accessories.title"));
-    if m.accessory_batteries.is_empty() {
-        ui.row(&t("accessories.empty"), "");
-    } else {
-        for device in m.accessory_batteries.iter().skip(page * ACCESSORY_PAGE_SIZE).take(ACCESSORY_PAGE_SIZE) {
-            if device.level > 100 {
-                continue;
-            }
-            let level = device.level as f32 / 100.0;
-            ui.bar_row(&device.name, level, &pct(level), if device.level <= 15 { RED } else { ui.t.accent });
-        }
-    }
+}
+
+/// Paired Bluetooth accessories with their battery level, a page at a time. `wide` lays them
+/// out in two columns (the panel has no system battery beside them).
+fn draw_accessories(ui: &mut Ui, m: &MetricsData, page: usize, wide: bool) {
     let pages = accessory_page_count(m.accessory_batteries.len());
+    let note = if pages > 1 { tf("accessories.page", &[("current", &(page + 1).to_string()), ("total", &pages.to_string())]) } else { String::new() };
+    ui.caption(&t("accessories.title"), &note);
+    if m.accessory_batteries.is_empty() {
+        let dim = ui.p.dim;
+        ui.row_lv(&t("accessories.empty"), "", dim, dim);
+    } else {
+        let shown: Vec<_> = m.accessory_batteries.iter().skip(page * ACCESSORY_PAGE_SIZE).take(ACCESSORY_PAGE_SIZE).filter(|d| d.level <= 100).collect();
+        let row = |ui: &mut Ui, device: &&crate::metrics::accessories::AccessoryBattery| {
+            let level = device.level as f32 / 100.0;
+            let col = if device.level <= 15 { RED } else { ui.p.ink };
+            ui.meter_row(&device.name, "", Some(level), &pct(level), col);
+        };
+        if wide {
+            ui.halves(&shown, row);
+        } else {
+            for d in &shown {
+                row(ui, d);
+            }
+        }
+    }
     if pages > 1 {
-        ui.row(&tf("accessories.page", &[("current", &(page + 1).to_string()), ("total", &pages.to_string())]), "");
+        ui.space(4.0);
+        let mut x = ui.x;
         if page > 0 {
-            let start = ui.y;
-            ui.row_colored(&t("accessories.previous"), "", ui.t.accent);
-            ui.clickable(start, Action::AccessoryPage(false));
+            x += ui.key(&t("accessories.previous"), x, false, Some(Action::AccessoryPage(false))) + ui.s(7.0);
         }
         if page + 1 < pages {
-            let start = ui.y;
-            ui.row_colored(&t("accessories.next"), "", ui.t.accent);
-            ui.clickable(start, Action::AccessoryPage(true));
+            ui.key(&t("accessories.next"), x, false, Some(Action::AccessoryPage(true)));
         }
+        ui.space(26.0 + 10.0);
     }
     if ui.t.accessory_pins.is_empty() {
-        ui.row(&t("accessories.configure"), "");
+        let dim = ui.p.dim;
+        for line in wrap_words(ui, &t("accessories.configure")) {
+            ui.info_row(&[(line, None)], "", dim);
+        }
     }
 }
 
@@ -1748,26 +1969,7 @@ fn draw_sensors(ui: &mut Ui, m: &MetricsData) {
     } else {
         t("popup.helper_limited")
     };
-    ui.title(&t("popup.sensors"), &status);
-    // what Windows reports without any helper
-    ui.section(&t("popup.builtin_sensors"));
-    match m.cpu_temp {
-        Some(tc) => ui.row_colored(&t("alerts.cpu_temp"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc)),
-        None => ui.row_lv(&t("alerts.cpu_temp"), &t("popup.not_available"), ui.t.dim, ui.t.dim),
-    }
-    match m.gpu_temp {
-        Some(tc) => ui.row_colored(&t("alerts.gpu_temp"), &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc)),
-        None => ui.row_lv(&t("alerts.gpu_temp"), &t("popup.not_available"), ui.t.dim, ui.t.dim),
-    }
-    if let Some(rpm) = m.gpu_fan_rpm {
-        ui.row(&t("popup.fan"), &format!("{rpm} RPM"));
-    }
-    for d in &m.disks {
-        match d.temp_c {
-            Some(tc) => ui.row_colored(&d.model, &format!("{tc:.0} \u{00B0}C"), temp_color(ui.t, tc)),
-            None => ui.row_lv(&d.model, &t("popup.not_available"), ui.t.dim, ui.t.dim),
-        }
-    }
+    ui.header(&t("popup.sensors"), &status);
     // the helper's readings, grouped by hardware
     let mut groups: Vec<&str> = Vec::new();
     for r in &m.ext_sensors {
@@ -1775,19 +1977,52 @@ fn draw_sensors(ui: &mut Ui, m: &MetricsData) {
             groups.push(&r.hw);
         }
     }
-    for g in groups {
-        ui.section(g);
-        for r in m.ext_sensors.iter().filter(|r| r.hw == g) {
-            if let Some(v) = sensor_value(&r.kind, r.value) {
-                let col = if r.kind == "Temperature" { temp_color(ui.t, r.value) } else { ui.t.text };
-                ui.row_colored(&r.name, &v, col);
-            }
-        }
+    let (ink, dim) = (ui.p.ink, ui.p.dim);
+    // what Windows reports without any helper: (label, value, value colour)
+    let mut builtin: Vec<(String, String, Color)> = Vec::new();
+    let temp = |name: String, v: Option<f32>, th: &Theme| match v {
+        Some(tc) => (name, format!("{tc:.0} \u{00B0}C"), temp_color(th, tc)),
+        None => (name, t("popup.not_available"), dim),
+    };
+    builtin.push(temp(t("alerts.cpu_temp"), m.cpu_temp, ui.t));
+    builtin.push(temp(t("alerts.gpu_temp"), m.gpu_temp, ui.t));
+    if let Some(rpm) = m.gpu_fan_rpm {
+        builtin.push((t("popup.fan"), format!("{rpm} RPM"), ink));
+    }
+    for d in &m.disks {
+        builtin.push(temp(d.model.clone(), d.temp_c, ui.t));
+    }
+    let row = |ui: &mut Ui, (label, value, col): &(String, String, Color)| ui.row_lv(label, value, ui.p.dim, *col);
+    if groups.is_empty() {
+        // no helper readings: Windows' own list across the whole width
+        ui.caption(&t("popup.builtin_sensors"), "");
+        ui.halves(&builtin, row);
+    } else {
+        // Windows' list on the left, the helper's groups on the right
+        ui.split(
+            |ui| {
+                ui.caption(&t("popup.builtin_sensors"), "");
+                for b in &builtin {
+                    row(ui, b);
+                }
+            },
+            |ui| {
+                for g in &groups {
+                    ui.caption(g, "");
+                    for r in m.ext_sensors.iter().filter(|r| r.hw == *g) {
+                        if let Some(v) = sensor_value(&r.kind, r.value) {
+                            let col = if r.kind == "Temperature" { temp_color(ui.t, r.value) } else { ink };
+                            ui.row_colored(&r.name, &v, col);
+                        }
+                    }
+                }
+            },
+        );
     }
     if m.helper_enabled && m.helper.running && !(m.helper.elevated && m.helper.pawnio) {
         ui.section(&t("popup.why_missing"));
         for line in wrap_words(ui, &t("popup.pawnio_note")) {
-            ui.row_lv(&line, "", ui.t.dim, ui.t.dim);
+            ui.row_lv(&line, "", dim, dim);
         }
     }
 }
@@ -1809,6 +2044,29 @@ fn wrap_words(ui: &mut Ui, text: &str) -> Vec<String> {
         lines.push(line);
     }
     lines
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    #[test]
+    fn rate_splits_into_number_and_unit() {
+        assert_eq!(split_unit("24 KB/s"), ("24".to_string(), "KB/s".to_string()));
+        assert_eq!(split_unit("1,2 MB/sn"), ("1,2".to_string(), "MB/sn".to_string()));
+        assert_eq!(split_unit("0"), ("0".to_string(), String::new()));
+    }
+
+    #[test]
+    fn pair_shares_the_larger_maximum_and_keeps_the_floor() {
+        let (a, b, max) = scale_pair(&[10.0, 40.0], &[80.0], 20.0);
+        assert_eq!(max, 80.0);
+        assert_eq!(a, vec![0.125, 0.5]);
+        assert_eq!(b, vec![1.0]);
+        let (a, _, max) = scale_pair(&[1.0], &[], 20.0);
+        assert_eq!(max, 20.0);
+        assert_eq!(a, vec![0.05]);
+    }
 }
 
 #[cfg(test)]

@@ -8,6 +8,7 @@
 
 mod aiwatch;
 mod anim;
+mod analog;
 mod canvas;
 mod cli;
 mod collector;
@@ -337,6 +338,9 @@ fn main() {
     // remember the version that runs; an update to a release with news shows its card once
     let news = update::news_due(first_run, &cfg.seen_version, update::current());
     if cfg.seen_version != about::VERSION {
+        if !first_run {
+            cfg.adopt_analog_accent(update::current());
+        }
         cfg.seen_version = about::VERSION.to_string();
         cfg.save();
     }

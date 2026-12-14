@@ -66,8 +66,8 @@ impl Toast {
     pub fn show(&mut self, t: &Theme, light: bool, title: &str, body: &str, tone: Tone, action: Option<&str>) {
         let pad = t.s(14.0);
         let icon = t.s(26.0);
-        let tf = FontSpec { px: t.s(13.5), weight: FW_SEMIBOLD };
-        let bf = FontSpec { px: t.s(12.0), weight: FW_NORMAL };
+        let tf = FontSpec { px: t.s(13.5), weight: FW_SEMIBOLD, mono: false };
+        let bf = FontSpec { px: t.s(12.0), weight: FW_NORMAL, mono: false };
         let x = pad + icon + t.s(10.0);
         // buttons: the action and Close side by side; a long translation widens the card
         let bpad = t.s(12.0);
@@ -114,7 +114,7 @@ impl Toast {
         let (cx, cy, cr) = ((pad + icon / 2) as f32, (pad + icon / 2) as f32, icon as f32 / 2.0);
         self.canvas.fill_circle(cx, cy, cr, tone_c.alpha(0.18));
         let glyph = if tone == Tone::Warning { "!" } else { "i" };
-        let gf = FontSpec { px: t.s(14.0), weight: FW_SEMIBOLD };
+        let gf = FontSpec { px: t.s(14.0), weight: FW_SEMIBOLD, mono: false };
         let (gw, gh) = self.canvas.measure_text(glyph, gf);
         self.canvas.draw_text(glyph, (cx - gw as f32 / 2.0).round() as i32, (cy - gh as f32 / 2.0).round() as i32, gf, tone_c);
         // title and text

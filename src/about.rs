@@ -94,7 +94,7 @@ impl About {
         self.canvas.stroke_round_rect_r(0, 0, w, h, r, t.dim.alpha(0.35));
 
         // close button
-        let cf = FontSpec { px: t.s(13.0), weight: FW_NORMAL };
+        let cf = FontSpec { px: t.s(13.0), weight: FW_NORMAL, mono: false };
         let (cw, ch) = self.canvas.measure_text("\u{2715}", cf);
         let cx = w - t.s(14.0) - cw;
         let cy = t.s(10.0);
@@ -131,14 +131,14 @@ impl About {
             rc
         };
 
-        centred(&mut self.canvas, NAME, FontSpec { px: t.s(20.0), weight: FW_SEMIBOLD }, t.text, &mut y);
+        centred(&mut self.canvas, NAME, FontSpec { px: t.s(20.0), weight: FW_SEMIBOLD, mono: false }, t.text, &mut y);
         y += t.s(6.0);
-        centred(&mut self.canvas, &crate::i18n::tf("about.version", &[("v", VERSION)]), FontSpec { px: t.s(11.0), weight: FW_NORMAL }, t.text, &mut y);
+        centred(&mut self.canvas, &crate::i18n::tf("about.version", &[("v", VERSION)]), FontSpec { px: t.s(11.0), weight: FW_NORMAL, mono: false }, t.text, &mut y);
         y += t.s(4.0);
-        let small = FontSpec { px: t.s(11.0), weight: FW_NORMAL };
+        let small = FontSpec { px: t.s(11.0), weight: FW_NORMAL, mono: false };
         centred(&mut self.canvas, &crate::i18n::tf("about.based_on", &[("author", UPSTREAM_AUTHOR)]), small, t.dim, &mut y);
         y += t.s(14.0);
-        let lf = FontSpec { px: t.s(11.0), weight: FW_NORMAL };
+        let lf = FontSpec { px: t.s(11.0), weight: FW_NORMAL, mono: false };
         let rc = centred(&mut self.canvas, "github.com/mgvs/winstats", lf, t.accent, &mut y);
         self.links.push((pad_rect(rc, t.s(6.0)), UPSTREAM_URL.to_string()));
         y += t.s(4.0);
