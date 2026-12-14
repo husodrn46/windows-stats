@@ -366,7 +366,7 @@ next = "Järgmised seadmed ›"
 
 [news]
 title = "Mis on uut: Windows Stats {version}"
-body = "Graafikuid saab nüüd joonistada punktidena nagu väikesel LCD-ekraanil: Sätted > Välimus > Graafiku stiil. Aku paneel näitab Bluetooth-lisaseadmeid, mis teatavad oma aku taset; ribale saab panna kuni kaks."
+body = "Windows Stats näeb nüüd välja nagu väike analoogseade: paneelid, riba, sätted ja need kaardid.\nVaikevärv on oranž ja graafikud joonistatakse punktidena (Sätted > Välimus). Uus: Tuş, väike maskott, kes kõnnib protsessori koormuse järgi (Sätted > Vidinad)."
 
 [stability]
 count = "Ootamatuid taaskäivitusi 30 päeva jooksul: {n}."

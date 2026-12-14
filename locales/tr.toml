@@ -365,7 +365,7 @@ next = "Sonraki cihazlar ›"
 
 [news]
 title = "Windows Stats {version} ile gelenler"
-body = "Grafikler artık küçük bir LCD ekran gibi noktalı çizilebiliyor: Ayarlar > Görünüm > Grafik biçimi. Pil paneli, pil düzeyini bildiren Bluetooth aksesuarları gösteriyor; en fazla ikisini şeride ekleyebilirsiniz."
+body = "Windows Stats artık küçük bir analog cihaz gibi görünüyor: paneller, şerit, Ayarlar ve bu kartlar.\nVarsayılan renk turuncu, grafikler noktalı (Ayarlar > Görünüm). Yeni: işlemci yüküyle yürüyen küçük maskot Tuş (Ayarlar > Widget'lar)."
 
 [stability]
 count = "Son 30 günde {n}. kez."

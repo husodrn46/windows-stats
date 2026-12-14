@@ -366,7 +366,7 @@ next = "Nākamās ierīces ›"
 
 [news]
 title = "Jaunumi Windows Stats {version}"
-body = "Diagrammas tagad var zīmēt ar punktiem kā mazā LCD ekrānā: Iestatījumi > Izskats > Diagrammu stils. Akumulatora panelī redzami Bluetooth piederumi, kas ziņo akumulatora līmeni, un joslā var parādīt līdz diviem."
+body = "Windows Stats tagad izskatās kā maza analoga ierīce: paneļi, josla, iestatījumi un šīs kartītes.\nNoklusējuma krāsa ir oranža, un diagrammas tiek zīmētas ar punktiem (Iestatījumi > Izskats). Jaunums: Tuş, mazs talismans, kas soļo līdz ar procesora noslodzi (Iestatījumi > Logrīki)."
 
 [stability]
 count = "Negaidītas restartēšanas 30 dienās: {n}."

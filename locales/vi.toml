@@ -366,7 +366,7 @@ next = "Thiết bị tiếp theo ›"
 
 [news]
 title = "Có gì mới trong Windows Stats {version}"
-body = "Giờ đây biểu đồ có thể vẽ bằng chấm, như một màn hình LCD nhỏ: Cài đặt > Giao diện > Kiểu biểu đồ. Bảng Pin liệt kê các phụ kiện Bluetooth báo mức pin, và có thể đưa tối đa hai phụ kiện lên thanh."
+body = "Windows Stats giờ trông như một thiết bị analog nhỏ: các bảng, thanh, phần cài đặt và những thẻ này.\nMàu mặc định là cam và biểu đồ được vẽ bằng chấm (Cài đặt > Giao diện). Mới: Tuş, linh vật nhỏ bước đi theo tải CPU (Cài đặt > Tiện ích)."
 
 [stability]
 count = "Số lần khởi động lại bất ngờ trong 30 ngày: {n}."

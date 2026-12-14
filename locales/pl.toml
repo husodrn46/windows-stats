@@ -366,7 +366,7 @@ next = "Następne urządzenia ›"
 
 [news]
 title = "Nowości w Windows Stats {version}"
-body = "Wykresy można teraz rysować kropkami, jak na małym wyświetlaczu LCD: Ustawienia > Wygląd > Styl wykresów. Panel Bateria pokazuje akcesoria Bluetooth, które zgłaszają poziom baterii, a maksymalnie dwa mogą trafić na pasek."
+body = "Windows Stats wygląda teraz jak małe analogowe urządzenie: panele, pasek, ustawienia i te karty.\nDomyślny kolor to pomarańczowy, a wykresy są rysowane kropkami (Ustawienia > Wygląd). Nowość: Tuş, mała maskotka, która chodzi w rytm obciążenia procesora (Ustawienia > Widżety)."
 
 [stability]
 count = "Nieoczekiwane restarty w ciągu 30 dni: {n}."

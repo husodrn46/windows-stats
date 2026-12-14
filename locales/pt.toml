@@ -366,7 +366,7 @@ next = "Dispositivos seguintes ›"
 
 [news]
 title = "Novidades do Windows Stats {version}"
-body = "Os gráficos já podem ser desenhados com pontos, como um pequeno ecrã LCD: Definições > Aspeto > Estilo dos gráficos. O painel Bateria mostra os acessórios Bluetooth que indicam a bateria, e até dois podem ficar na barra."
+body = "O Windows Stats parece agora um pequeno aparelho analógico: os painéis, a barra, as definições e estes cartões.\nA cor predefinida é o laranja e os gráficos são de pontos (Definições > Aspeto). Novidade: Tuş, uma pequena mascote que caminha ao ritmo da carga do CPU (Definições > Widgets)."
 
 [stability]
 count = "Reinícios inesperados em 30 dias: {n}."

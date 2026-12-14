@@ -366,7 +366,7 @@ next = "Nächste Geräte ›"
 
 [news]
 title = "Neu in Windows Stats {version}"
-body = "Diagramme lassen sich jetzt als Punkte zeichnen, wie auf einem kleinen LCD: Einstellungen > Darstellung > Diagrammstil. Das Akku-Panel zeigt Bluetooth-Zubehör, das seinen Akkustand meldet; bis zu zwei Geräte können in die Leiste."
+body = "Windows Stats sieht jetzt aus wie ein kleines analoges Gerät: die Panels, die Leiste, die Einstellungen und diese Karten.\nDie Standardfarbe ist Orange, Diagramme bestehen aus Punkten (Einstellungen > Darstellung). Neu: Tuş, ein kleines Maskottchen, das mit der CPU-Last läuft (Einstellungen > Widgets)."
 
 [stability]
 count = "Unerwartete Neustarts in 30 Tagen: {n}."

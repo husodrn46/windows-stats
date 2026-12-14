@@ -366,7 +366,7 @@ next = "Nästa enheter ›"
 
 [news]
 title = "Nytt i Windows Stats {version}"
-body = "Diagram kan nu ritas som punkter, som en liten LCD-skärm: Inställningar > Utseende > Diagramstil. Batteripanelen visar Bluetooth-tillbehör som rapporterar sitt batteri, och upp till två kan visas i fältet."
+body = "Windows Stats ser nu ut som en liten analog apparat: panelerna, fältet, inställningarna och de här korten.\nStandardfärgen är orange och diagram ritas som punkter (Inställningar > Utseende). Nytt: Tuş, en liten maskot som går i takt med processorbelastningen (Inställningar > Widgetar)."
 
 [stability]
 count = "Oväntade omstarter på 30 dagar: {n}."

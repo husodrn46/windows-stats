@@ -28,7 +28,7 @@ using LibreHardwareMonitor.Hardware;
 
 static class Program
 {
-    const string Version = "0.2.2";
+    const string Version = "0.3.0";
 
     static int Main(string[] args)
     {

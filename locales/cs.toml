@@ -366,7 +366,7 @@ next = "Další zařízení ›"
 
 [news]
 title = "Novinky ve Windows Stats {version}"
-body = "Grafy lze nyní kreslit body jako malý LCD displej: Nastavení > Vzhled > Styl grafů. Panel Baterie ukazuje příslušenství Bluetooth, které hlásí stav baterie, a až dvě zařízení mohou být na pruhu."
+body = "Windows Stats teď vypadá jako malé analogové zařízení: panely, pruh, nastavení i tyto karty.\nVýchozí barva je oranžová a grafy se kreslí body (Nastavení > Vzhled). Novinka: Tuş, malý maskot, který chodí podle zatížení procesoru (Nastavení > Widgety)."
 
 [stability]
 count = "Nečekané restarty za 30 dní: {n}."
