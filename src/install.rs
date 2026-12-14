@@ -88,16 +88,42 @@ fn create_shortcut(target: &Path, lnk: &Path) -> windows::core::Result<()> {
 
 /// Close a running instance and wait for it (up to ~5 s); true when one was running.
 fn close_running() -> bool {
+    let pid = crate::cli::running_pid();
     if !crate::cli::quit_running() {
         return false;
     }
-    for _ in 0..50 {
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        if !crate::cli::post_running(windows::Win32::UI::WindowsAndMessaging::WM_NULL) {
-            break;
+    match pid {
+        // its window goes first; the process, and the files it holds, a moment later
+        Some(pid) => wait_for_exit(pid, std::time::Duration::from_secs(10)),
+        None => {
+            for _ in 0..50 {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                if !crate::cli::post_running(windows::Win32::UI::WindowsAndMessaging::WM_NULL) {
+                    break;
+                }
+            }
         }
     }
     true
+}
+
+/// A file another process still has open (sharing or lock violation).
+fn in_use(e: &std::io::Error) -> bool {
+    matches!(e.raw_os_error(), Some(32 | 33))
+}
+
+/// `copy_files`, tried again for up to `limit` while a file is still in use: the copy that was
+/// just closed, and its sensor helper, let go of their files a moment after they are told to.
+fn copy_files_patiently(exe: &Path, dir: &Path, limit: std::time::Duration) -> std::io::Result<u64> {
+    let start = std::time::Instant::now();
+    loop {
+        match copy_files(exe, dir) {
+            Err(e) if in_use(&e) && start.elapsed() < limit => {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+            result => return result,
+        }
+    }
 }
 
 /// The files of a release that make up an installation, besides WindowsStats.exe: the licence
@@ -324,7 +350,7 @@ pub fn install(quiet: bool) {
         return;
     }
     let was_running = close_running();
-    let size = match copy_files(&exe, &dir) {
+    let size = match copy_files_patiently(&exe, &dir, std::time::Duration::from_secs(15)) {
         Ok(size) => size,
         Err(e) => {
             crate::log!("install failed: {e}");
@@ -611,5 +637,55 @@ mod tests {
         assert!(same_path(r"c:\users\ayşe\appdata\local\programs\windows stats\", dir));
         assert!(same_path(r"C:\USERS\AYŞE\AppData\Local\Programs\Windows Stats", dir));
         assert!(!same_path(r"D:\Windows Stats", dir));
+    }
+
+    /// A release next to `src` and an installed program in `dst` that is held open without
+    /// sharing, the way a program that is still exiting holds its own file.
+    fn held_install(name: &str) -> (PathBuf, PathBuf, PathBuf, fs::File) {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = scratch(name);
+        let exe = root.join("src").join("WindowsStats.exe");
+        let dst = root.join("dst");
+        write(&exe, "new");
+        write(&dst.join("WindowsStats.exe"), "old");
+        let held = fs::OpenOptions::new().read(true).share_mode(0).open(dst.join("WindowsStats.exe")).unwrap();
+        (root, exe, dst, held)
+    }
+
+    #[test]
+    fn install_waits_for_a_closing_copy_to_let_go_of_its_files() {
+        let (root, exe, dst, held) = held_install("in-use");
+        let err = copy_files(&exe, &dst).unwrap_err();
+        assert!(in_use(&err), "{err}");
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            drop(held);
+        });
+        copy_files_patiently(&exe, &dst, std::time::Duration::from_secs(10)).unwrap();
+        release.join().unwrap();
+        assert_eq!(fs::read_to_string(dst.join("WindowsStats.exe")).unwrap(), "new");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn install_gives_up_on_a_file_that_stays_in_use() {
+        let (root, exe, dst, held) = held_install("stays");
+        let start = std::time::Instant::now();
+        let err = copy_files_patiently(&exe, &dst, std::time::Duration::from_millis(400)).unwrap_err();
+        assert!(in_use(&err), "{err}");
+        assert!(start.elapsed() < std::time::Duration::from_secs(3));
+        drop(held);
+        assert_eq!(fs::read_to_string(dst.join("WindowsStats.exe")).unwrap(), "old");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn install_does_not_wait_on_other_errors() {
+        let root = scratch("missing");
+        let start = std::time::Instant::now();
+        let err = copy_files_patiently(&root.join("WindowsStats.exe"), &root.join("dst"), std::time::Duration::from_secs(10)).unwrap_err();
+        assert!(!in_use(&err), "{err}");
+        assert!(start.elapsed() < std::time::Duration::from_secs(1));
+        let _ = fs::remove_dir_all(root);
     }
 }
