@@ -6,10 +6,15 @@
 //! every HTTPS request does (the address it comes from and a `WindowsStats/<version>` agent).
 //!
 //! Installing downloads the release archive over HTTPS, requires the exact size and the
-//! SHA-256 digest GitHub computed for the asset, unpacks it with Windows' own tar.exe and
-//! checks the version of the unpacked executable. That executable is then started with
-//! `--update <pid>`: it waits for this process to exit, copies itself over the per-user
-//! installation and starts it. No administrator rights, no service, no background downloads.
+//! SHA-256 digest GitHub computed for the asset, unpacks it with Windows' own tar.exe into a
+//! folder inside the per-user installation and checks the version of the unpacked executable.
+//! This copy then moves the new files into place by renaming (the files it replaces are kept
+//! as `*.old` while it still runs from them) and starts the installed executable with
+//! `--updated <pid>`: it reports that it took over, waits for this process to exit and carries
+//! on as the app. If it does not take over, the previous files are put back and this copy
+//! keeps running. The new version never runs from %TEMP% or any other folder (security
+//! software watches programs that start from there). No administrator rights, no service, no
+//! background downloads.
 //! Releases are unsigned, so this is the assurance of downloading the archive by hand from the
 //! releases page, without the chance of picking a wrong or damaged file.
 
@@ -301,10 +306,16 @@ fn system_tar() -> PathBuf {
     PathBuf::from(dir).join("tar.exe")
 }
 
-/// Where downloads are unpacked: `%TEMP%\WindowsStats-update-<version>-<pid>`.
+/// Where versions up to 0.2.0 unpacked downloads: `%TEMP%\WindowsStats-update-<version>-<pid>`.
 const TEMP_PREFIX: &str = "WindowsStats-update-";
 
-/// Download, verify and unpack `r`; returns the new WindowsStats.exe, ready for `--update`.
+/// Where this version unpacks a download: `<installation>\.update\<version>-<pid>`, on the same
+/// volume as the files it replaces, so they only need renaming.
+fn staging_dir(name: &str) -> PathBuf {
+    crate::install::install_dir().join(crate::install::STAGING).join(format!("{name}-{}", std::process::id()))
+}
+
+/// Download, verify and unpack `r`; returns the new WindowsStats.exe in the staging folder.
 pub fn download(r: &Release) -> Result<PathBuf, Error> {
     let data = get(&r.archive_url, "Accept: application/octet-stream\r\n", r.size)?;
     if data.len() as u64 != r.size {
@@ -313,7 +324,7 @@ pub fn download(r: &Release) -> Result<PathBuf, Error> {
     if sha256(&data) != Some(r.sha256) {
         return Err(err(Failure::Verify, "SHA-256 of the download differs from GitHub's digest"));
     }
-    let dir = std::env::temp_dir().join(format!("{TEMP_PREFIX}{}-{}", r.name, std::process::id()));
+    let dir = staging_dir(&r.name);
     let _ = std::fs::remove_dir_all(&dir);
     let files = dir.join("files");
     std::fs::create_dir_all(&files).map_err(|e| err(Failure::Install, format!("{}: {e}", files.display())))?;
@@ -335,6 +346,7 @@ pub fn download(r: &Release) -> Result<PathBuf, Error> {
             return Err(err(Failure::Install, format!("tar exited with {status}")));
         }
     }
+    let _ = std::fs::remove_file(&archive);
     let exe = files.join("WindowsStats.exe");
     match file_version(&exe) {
         Some(v) if v == r.version => Ok(exe),
@@ -346,9 +358,9 @@ fn ready_event_name(pid: u32) -> String {
     format!("Local\\WindowsStats-update-{pid}")
 }
 
-/// Start the unpacked release with `--update <our pid>` and wait until it reports that it took
-/// over. Only then may this copy exit: a release that fails to start, crashes or does not know
-/// `--update` leaves this copy running, so an update never leaves the user without the app.
+/// Start the installed new version with `--updated <our pid>` and wait until it reports that it
+/// took over. Only then may this copy exit: a release that fails to start, crashes or does not
+/// know `--updated` leaves this copy running, so an update never leaves the user without the app.
 pub fn hand_over(exe: &Path) -> Result<(), Error> {
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
@@ -356,8 +368,8 @@ pub fn hand_over(exe: &Path) -> Result<(), Error> {
     let pid = std::process::id();
     let name = wide(&ready_event_name(pid));
     let event = unsafe { CreateEventW(None, true, false, pcwstr(&name)) }.map_err(|e| err(Failure::Install, format!("event: {}", e.message())))?;
-    let dir = exe.parent().map(Path::to_path_buf).unwrap_or_else(std::env::temp_dir);
-    let mut child = match std::process::Command::new(exe).arg("--update").arg(pid.to_string()).current_dir(dir).spawn() {
+    let dir = exe.parent().map(Path::to_path_buf).unwrap_or_else(crate::install::install_dir);
+    let mut child = match std::process::Command::new(exe).arg("--updated").arg(pid.to_string()).current_dir(dir).spawn() {
         Ok(c) => c,
         Err(e) => {
             unsafe {
@@ -378,7 +390,8 @@ pub fn hand_over(exe: &Path) -> Result<(), Error> {
     Err(err(Failure::Install, format!("the new version did not take over (wait result {})", r.0)))
 }
 
-/// `--update <pid>`: tell the copy that started us that we take over from here.
+/// `--updated <pid>` (and `--update <pid>` from older versions): tell the copy that started us
+/// that we take over from here.
 pub fn signal_ready(pid: u32) {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{OpenEventW, SetEvent, EVENT_MODIFY_STATE};
@@ -391,16 +404,21 @@ pub fn signal_ready(pid: u32) {
     }
 }
 
-/// Remove what earlier updates left in %TEMP% (the unpacked copy cannot delete itself), but
-/// not a download of this process.
-pub fn clean_temp() {
-    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
+/// Remove what earlier updates left behind, but not a download of this process: unpacked
+/// releases in %TEMP% (from versions up to 0.2.0; that copy cannot delete itself) and, in the
+/// installation, the replaced files and unpacked downloads.
+pub fn clean_leftovers() {
     let own = format!("-{}", std::process::id());
-    for e in entries.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        if name.starts_with(TEMP_PREFIX) && !name.ends_with(&own) && e.file_type().is_ok_and(|t| t.is_dir()) {
-            let _ = std::fs::remove_dir_all(e.path());
+    if let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) {
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            if name.starts_with(TEMP_PREFIX) && !name.ends_with(&own) && e.file_type().is_ok_and(|t| t.is_dir()) {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
         }
+    }
+    if can_install() {
+        crate::install::clean_update_leftovers(&crate::install::install_dir());
     }
 }
 
@@ -461,32 +479,49 @@ pub fn start_check(notify: HWND, automatic: bool) {
     });
 }
 
-/// Download, unpack and start the new version on a thread; `notify` gets WM_APP_UPDATE when
-/// the new version has taken over (time for this copy to exit) or something failed.
+/// Move the release unpacked next to `staged_exe` into the installation and start it there;
+/// when it does not take over, the previous files go back.
+fn install_staged(staged_exe: &Path) -> Result<(), Error> {
+    let staged = staged_exe.parent().ok_or_else(|| err(Failure::Install, "no staging folder"))?;
+    let dir = crate::install::install_dir();
+    let swap = crate::install::swap_in(staged, &dir).map_err(|e| err(Failure::Install, format!("moving the new files into place: {e}")))?;
+    let exe = dir.join("WindowsStats.exe");
+    crate::log!("update: starting {}", exe.display());
+    hand_over(&exe).map_err(|e| {
+        swap.undo();
+        crate::log!("update: the previous version's files are back");
+        e
+    })
+}
+
+/// Download, unpack, swap in and start the new version on a thread; `notify` gets
+/// WM_APP_UPDATE when the new version has taken over (time for this copy to exit) or
+/// something failed.
 pub fn start_download(notify: HWND, release: Release) {
     let hwnd = notify.0 as isize;
     let _ = std::thread::Builder::new().name("update-download".into()).spawn(move || {
-        let prepared = match unpacked_for_test() {
-            Some(exe) => Ok(exe),
+        let prepared = match unpacked_for_test(&release) {
+            Some(staged) => staged,
             None => download(&release),
         };
-        let result = prepared.and_then(|exe| {
-            crate::log!("update: starting {}", exe.display());
-            hand_over(&exe)
-        });
+        let result = prepared.and_then(|exe| install_staged(&exe));
         finish(hwnd, Outcome::Downloaded(result));
     });
 }
 
 /// Debug builds only: `WINDOWS_STATS_UPDATE_EXE=<unpacked WindowsStats.exe>` replaces the
-/// download, to exercise the hand-over and the installation with a local build.
+/// download, to exercise the swap, the hand-over and the cleanup with a local build. Its folder
+/// is copied into the staging folder (the swap moves files, it would empty a build folder).
 #[cfg(debug_assertions)]
-fn unpacked_for_test() -> Option<PathBuf> {
-    std::env::var_os("WINDOWS_STATS_UPDATE_EXE").map(PathBuf::from)
+fn unpacked_for_test(r: &Release) -> Option<Result<PathBuf, Error>> {
+    let exe = PathBuf::from(std::env::var_os("WINDOWS_STATS_UPDATE_EXE")?);
+    let files = staging_dir(&r.name).join("files");
+    let _ = std::fs::remove_dir_all(&files);
+    Some(crate::install::copy_files(&exe, &files).map(|_| files.join("WindowsStats.exe")).map_err(|e| err(Failure::Install, format!("staging {}: {e}", exe.display()))))
 }
 
 #[cfg(not(debug_assertions))]
-fn unpacked_for_test() -> Option<PathBuf> {
+fn unpacked_for_test(_: &Release) -> Option<Result<PathBuf, Error>> {
     None
 }
 
