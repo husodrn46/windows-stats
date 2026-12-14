@@ -2,7 +2,7 @@
 
 use std::io::Write;
 use windows::Win32::Foundation::ERROR_SUCCESS;
-use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
+use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW};
 use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
 use windows::Wdk::System::SystemServices::RtlGetVersion;
 use windows::core::PCWSTR;
@@ -36,13 +36,21 @@ pub fn reg_dword_hkcu(subkey: &str, value: &str) -> Option<u32> {
 }
 
 pub fn reg_sz_hklm(subkey: &str, value: &str) -> Option<String> {
+    reg_sz(HKEY_LOCAL_MACHINE, subkey, value)
+}
+
+pub fn reg_sz_hkcu(subkey: &str, value: &str) -> Option<String> {
+    reg_sz(HKEY_CURRENT_USER, subkey, value)
+}
+
+fn reg_sz(root: HKEY, subkey: &str, value: &str) -> Option<String> {
     let k = wide(subkey);
     let v = wide(value);
     let mut buf = [0u16; 512];
     let mut size: u32 = (buf.len() * 2) as u32;
     let r = unsafe {
         RegGetValueW(
-            HKEY_LOCAL_MACHINE,
+            root,
             pcwstr(&k),
             pcwstr(&v),
             RRF_RT_REG_SZ,

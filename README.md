@@ -160,8 +160,9 @@ as CPU temperatures may therefore be unavailable, even if you separately install
   (at most once a day); change the answer any time in Settings > Privacy. A check is one HTTPS
   request to api.github.com: GitHub sees your IP address and the Windows Stats version, nothing
   else is sent. Installing an update downloads the release archive from GitHub, requires the size
-  and SHA-256 digest GitHub reports for it, and replaces the per-user installation without
-  administrator rights; if the new version does not start, the running one stays. Releases are
+  and SHA-256 digest GitHub reports for it, unpacks it inside the installation folder and swaps
+  it in without administrator rights (nothing runs from the temporary folder); if the new version
+  does not start, the previous files go back and the running one stays. Releases are
   unsigned, so this is as trustworthy as downloading the archive yourself from the releases page.
 - In addition to optional update checks and downloads, the network panel offers optional latency
   measurement. It is off by default. While the network panel is open, it sends ICMP echo requests only to the address you

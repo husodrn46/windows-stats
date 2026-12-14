@@ -804,7 +804,7 @@ impl App {
     fn update_timer(&mut self) {
         if !self.update_cleaned {
             self.update_cleaned = true;
-            update::clean_temp();
+            update::clean_leftovers();
         }
         let now = std::time::Instant::now();
         if update::due(self.cfg.update_check, self.cfg.update_last_check, update::now_secs()) && now >= self.update_retry_at && !self.update.busy() {
