@@ -366,7 +366,7 @@ next = "Dispozitivele următoare ›"
 
 [news]
 title = "Noutăți în Windows Stats {version}"
-body = "Graficele pot fi acum desenate din puncte, ca un mic ecran LCD: Setări > Aspect > Stilul graficelor. Panoul Baterie arată accesoriile Bluetooth care își raportează bateria, iar cel mult două pot apărea pe bară."
+body = "Windows Stats arată acum ca un mic aparat analogic: panourile, bara, setările și aceste carduri.\nCuloarea implicită este portocaliul, iar graficele sunt desenate din puncte (Setări > Aspect). Nou: Tuş, o mică mascotă care merge în ritmul încărcării procesorului (Setări > Widgeturi)."
 
 [stability]
 count = "Reporniri neașteptate în 30 de zile: {n}."

@@ -61,6 +61,7 @@ pub struct Settings {
 
 pub const PAGES: &[&str] = &["settings.page_general", "settings.page_appearance", "settings.page_widgets", "settings.page_sensors", "settings.page_alerts", "settings.page_ai", "settings.page_privacy", "settings.page_about"];
 /// Pages opened from cards in the corner.
+pub const PAGE_APPEARANCE: usize = 1;
 pub const PAGE_ALERTS: usize = 4;
 pub const PAGE_AI: usize = 5;
 pub const PAGE_ABOUT: usize = 7;

@@ -366,7 +366,7 @@ next = "Következő eszközök ›"
 
 [news]
 title = "A Windows Stats {version} újdonságai"
-body = "A diagramok mostantól pontokként is megjeleníthetők, mint egy kis LCD-kijelzőn: Beállítások > Megjelenés > Diagramstílus. Az Akkumulátor panel felsorolja a töltöttségüket jelző Bluetooth-kiegészítőket, és legfeljebb kettő kerülhet a sávra."
+body = "A Windows Stats mostantól egy kis analóg készülékre hasonlít: a panelek, a sáv, a beállítások és ezek a kártyák.\nAz alapértelmezett szín a narancssárga, a diagramok pontokból állnak (Beállítások > Megjelenés). Új: Tuş, egy kis kabalafigura, amely a processzor terhelésével együtt sétál (Beállítások > Widgetek)."
 
 [stability]
 count = "Váratlan újraindulások 30 nap alatt: {n}."

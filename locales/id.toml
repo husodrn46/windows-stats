@@ -366,7 +366,7 @@ next = "Perangkat berikutnya ›"
 
 [news]
 title = "Yang baru di Windows Stats {version}"
-body = "Grafik kini dapat digambar sebagai titik, seperti layar LCD kecil: Pengaturan > Tampilan > Gaya grafik. Panel Baterai menampilkan aksesori Bluetooth yang melaporkan baterainya, dan hingga dua dapat ditampilkan di strip."
+body = "Windows Stats kini tampak seperti perangkat analog kecil: panel, strip, pengaturan, dan kartu-kartu ini.\nWarna bawaan kini oranye dan grafik digambar sebagai titik (Pengaturan > Tampilan). Baru: Tuş, maskot kecil yang berjalan mengikuti beban CPU (Pengaturan > Widget)."
 
 [stability]
 count = "Mulai ulang tak terduga dalam 30 hari: {n}."

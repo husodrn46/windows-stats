@@ -367,7 +367,7 @@ next = "Next devices ›"
 
 [news]
 title = "New in Windows Stats {version}"
-body = "Charts can now be drawn as dots, like a small LCD: Settings > Appearance > Chart style. The Battery panel lists Bluetooth accessories that report their battery, and up to two can go on the strip."
+body = "Windows Stats now looks like a small analogue device: the panels, the strip, Settings and these cards.\nThe default colour is orange and charts are dots (Settings > Appearance). New: Tuş, a little mascot that walks with the CPU load (Settings > Widgets)."
 
 [stability]
 count = "Unexpected restarts in 30 days: {n}."

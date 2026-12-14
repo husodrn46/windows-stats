@@ -915,7 +915,7 @@ impl App {
     }
 
     /// The card in the corner, once after an update: what this version adds. A click opens
-    /// Settings > Notifications, where the new rules are switched on.
+    /// Settings > Appearance, where the colour and the chart style can be changed back.
     fn show_news(&mut self) {
         // a card already on screen (an unexpected restart) goes first; the news a little later
         if self.toast.visible {
@@ -924,8 +924,8 @@ impl App {
             }
             return;
         }
-        // the 0.2.0 news is about the look: nothing to open, no buttons
-        self.toast_page = None;
+        // the 0.3.0 news is about the new look: its key opens Settings > Appearance
+        self.toast_page = Some(settings::PAGE_APPEARANCE);
         self.toast_panel = None;
         self.toast_uri = None;
         self.show_card(&i18n::tf("news.title", &[("version", about::VERSION)]), &t("news.body"), Some(about::VERSION), toast::Tone::Info);
@@ -981,6 +981,7 @@ impl App {
                 settings::PAGE_ALERTS => t("toast.notifications"),
                 settings::PAGE_AI => t("toast.ai"),
                 settings::PAGE_ABOUT => t("toast.update"),
+                settings::PAGE_APPEARANCE => t("settings.page_appearance"),
                 _ => t("toast.details"),
             })
         } else if let Some(kind) = self.toast_panel {

@@ -6,16 +6,22 @@ A lightweight, privacy-friendly system monitor that lives in the Windows 10 / 11
 Inspired by [Stats](https://github.com/exelban/stats) for macOS and built on
 [winstats](https://github.com/mgvs/winstats) by Oleksandr Zhabotynskyi (MIT).
 
-<p align="center"><img src="docs/images/windows-stats.png" width="425" alt="Windows Stats in the taskbar: live CPU, RAM, GPU, network and disk widgets, and the CPU detail panel that opens on click"></p>
+<p align="center"><img src="docs/images/windows-stats.png" width="600" alt="Windows Stats in the taskbar: the CPU detail panel as a small analog device above the strip, where Tuş walks beside live CPU, RAM, network and disk widgets on LCD glass"></p>
 
 - **A strip inside the taskbar**: CPU (a bar per core, P-core / E-core split, history chart), GPU,
   RAM, disk, network, battery and temperature widgets, and ring gauges for CPU, RAM and GPU. When Windows does not allow embedding, the
   strip floats over the taskbar in the same place.
+- **A look of its own**: the strip, the panels, Settings and the notification cards look like a
+  small analog device: dark LCD glass with dot digits, physical keys and LEDs, in light and dark
+  themes. The LCD glows in the accent colour (orange by default).
+- **Tuş** (optional): a little mascot on the strip that walks faster as the CPU works harder,
+  naps when the computer is idle, overheats with the CPU temperature alarm and loses its signal
+  when the internet goes. Click it for the CPU panel. Settings > Widgets.
 - **Click a widget for a detail panel**: history charts, top processes (also the programs using the GPU, with their video memory), cores and clocks, memory
   modules, physical disks (SSD/HDD, temperature), drives, network adapters (Wi-Fi network, IP, MAC,
   link speed), battery, sensors.
 - **Settings window** (right click > Settings…): widgets and their order, colours, theme
-  (system / dark / light), text and chart sizes, chart style (area or dots), update interval (0.5 / 1 / 2 / 5 s), position,
+  (system / dark / light), text and chart sizes, chart style (dots or area), update interval (0.5 / 1 / 2 / 5 s), position,
   start with Windows, threshold notifications, sensors, privacy.
 - **Bluetooth accessory batteries**: the Battery panel lists connected Bluetooth devices whose
   battery level Windows reports; pin up to two to the strip in Settings > Widgets. No vendor
@@ -62,11 +68,11 @@ are redacted in the detail panels; the covered areas are marked `[gizlendi]` (hi
 
 **Taskbar strip**
 
-![Windows Stats strip showing CPU, memory, network and disk activity](docs/images/strip.png)
+![Windows Stats strip on LCD glass: Tuş, then CPU, memory, network and disk activity with dot charts](docs/images/strip.png)
 
-With **Chart style: Dots** (Settings > Appearance) the history charts look like a small LCD:
+With **Chart style: Area** (Settings > Appearance) the history charts are filled lines instead of dots:
 
-![A strip with CPU, memory, network and disk history charts drawn as dots](docs/images/strip-dots.png)
+![The same strip with the history charts drawn as filled lines](docs/images/strip-area.png)
 
 | CPU | Memory |
 |---|---|
@@ -214,6 +220,11 @@ Animations (on by default) redraw the strip a few times after each update while 
 Measured side by side for 90 seconds on the same machine (0.1.6): 1.5% of one core with animations,
 0.7% without (0.09% and 0.04% of the machine). Turn them off in Settings → Appearance; they also stay
 off while animation effects are off in Windows.
+
+Tuş (off by default) redraws only its own corner, up to 14 times a second while it walks, and
+stops while the strip is hidden or a game is in full screen. Measured for 60 seconds with and
+without it (0.3.0): about 3–4 ms of CPU time per second more (0.02% of the machine) and the same
+memory.
 
 ## Build
 

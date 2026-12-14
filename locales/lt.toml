@@ -366,7 +366,7 @@ next = "Kiti įrenginiai ›"
 
 [news]
 title = "Kas naujo Windows Stats {version}"
-body = "Diagramas dabar galima piešti taškais, kaip mažame LCD ekrane: Parametrai > Išvaizda > Diagramų stilius. Baterijos skydelyje rodomi „Bluetooth“ priedai, pranešantys savo baterijos lygį; juostoje galima rodyti iki dviejų."
+body = "Windows Stats dabar atrodo kaip mažas analoginis prietaisas: skydeliai, juosta, parametrai ir šios kortelės.\nNumatytoji spalva – oranžinė, o diagramos piešiamos taškais (Parametrai > Išvaizda). Nauja: Tuş, mažas talismanas, kuris vaikšto pagal procesoriaus apkrovą (Parametrai > Valdikliai)."
 
 [stability]
 count = "Netikėtų paleidimų iš naujo per 30 dienų: {n}."
